@@ -10,7 +10,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com"/>
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin/>
   <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@400&family=Quicksand:wght@400;500;600&display=swap" rel="stylesheet"/>
-  <link rel="stylesheet" href="/admin/admin.css?v=20261125-email-preview"/>
+  <link rel="stylesheet" href="/admin/admin.css?v=20261128-invoicing"/>
 </head>
 <body>
   <main class="auth-shell" id="auth-shell">
@@ -52,6 +52,7 @@
       <button data-view="gallery">Fotos</button>
       <button data-view="checkout-errors">Falhas no checkout</button>
       <button data-view="reviews">Avaliações</button>
+      <button type="button" id="invoice-test-button">Fatura de teste</button>
     </nav>
     <section class="workspace" id="admin-totals-workspace" hidden>
       <div class="toolbar"><h1>Total geral das encomendas</h1><button type="button" class="secondary" id="refresh-totals">Atualizar</button></div>
@@ -188,7 +189,7 @@
     </section>
   </div>
   <script src="/assets/js/commerce-config.js"></script>
-  <script type="module" src="/admin/admin.js?v=20261128-nif"></script>
+  <script type="module" src="/admin/admin.js?v=20261128-invoicing"></script>
 </body>
 </html>
 

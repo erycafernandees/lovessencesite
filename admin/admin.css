@@ -332,3 +332,9 @@
 .quote-email-panel iframe{display:block;width:100%;height:55dvh;min-height:280px;border:1px solid var(--line);border-radius:10px;background:#fff}
 .quote-email-panel iframe[hidden]{display:none}
 @media(max-width:520px){.quote-email-panel{padding:.8rem}.quote-email-panel iframe{height:58dvh}}
+/* Preparação de faturação e revisão do email, dentro do painel da encomenda. */
+.invoice-section p,.invoice-section button,.invoice-section dl{font-size:.875rem;line-height:1.6}
+.invoice-section .invoice-email-copy{white-space:pre-wrap}
+.invoice-totals{margin:1rem 0}.invoice-totals>div{display:flex;justify-content:space-between;gap:1rem}
+.invoice-totals dd{margin:0}.invoice-section button:disabled{opacity:.6;cursor:wait}
+.invoice-section .invoice-preview{overflow-wrap:anywhere}

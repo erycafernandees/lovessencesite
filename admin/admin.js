@@ -2,6 +2,7 @@ import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js
 
 import { prepareGalleryPhoto } from './gallery-photo.js';
 import { setupReviews } from './reviews-workspace.js?v=20261123-photos-legacy';
+import { setupInvoicing, setupInvoiceTest } from './invoicing.js?v=20261128';
 
 const config = window.LOVE_COMMERCE_CONFIG || {};
 const loginCard = document.getElementById('login-card');
@@ -332,6 +333,23 @@ async function adminApi(action, body = {}) {
   if (!response.ok) throw new Error(data.message || 'Não foi possível carregar os dados.');
   return data;
 }
+
+async function invoiceApi(body) {
+  const { data: { session } } = await supabase.auth.getSession();
+  if (!session) throw new Error('A sessão terminou.');
+  const response = await fetch(`${config.supabaseUrl}/functions/v1/facturalusa-api`, {
+    method: 'POST', headers: { 'Content-Type': 'application/json', apikey: config.supabaseAnonKey,
+      Authorization: `Bearer ${session.access_token}` }, body: JSON.stringify(body),
+  });
+  const data = await response.json().catch(() => ({}));
+  if (!response.ok) throw new Error(data.message || 'Não foi possível preparar a faturação.');
+  return data;
+}
+
+document.getElementById('invoice-test-button')?.addEventListener('click', () => {
+  openDrawer('<p class="eyebrow">Faturação</p><h2>Exemplo para aprovação</h2>');
+  setupInvoiceTest({ root: document.getElementById('drawer-content'), call: invoiceApi });
+});
 
 // Regista códigos CTT através do backend; as credenciais da AfterShip nunca chegam ao browser.
 let cttSyncInFlight;
@@ -697,7 +715,7 @@ function updateBulkTestActions() {
 document.getElementById('cleanup-tools').addEventListener('toggle', () => {
   if (currentView === 'orders') renderOrderRows(currentRows);
 });
-document.querySelectorAll('.tabs button').forEach(button => button.addEventListener('click', () => {
+document.querySelectorAll('.tabs button[data-view]').forEach(button => button.addEventListener('click', () => {
   document.querySelectorAll('.tabs button').forEach(item => item.classList.remove('active'));
   button.classList.add('active');
   currentView = button.dataset.view;
@@ -1122,6 +1140,9 @@ function unifiedProjectTasks(record, id) {
 
 function setupUnifiedDetailEditor(kind, record, id) {
   const root = document.getElementById('drawer-content');
+  if (!record.is_test && !record.stripe_checkout_session_id?.startsWith('cs_test_')) {
+    setupInvoicing({ root, kind, id, call: invoiceApi, escape: esc, money });
+  }
   const nif = document.createElement('label');
   nif.innerHTML = 'NIF <input inputmode="numeric" maxlength="9" pattern="[0-9]{9}" placeholder="Sem NIF" aria-label="NIF" readonly>';
   const nifInput = nif.querySelector('input');
