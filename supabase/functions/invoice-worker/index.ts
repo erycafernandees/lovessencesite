@@ -22,6 +22,7 @@ Deno.serve(async req => {
     if (!invoiceReadiness(await invoiceSettings(client)).automatic) return json(req, { active: false, processed: 0 });
     const { data, error } = await client.from('invoice_jobs').select('id')
       .in('status', ['queued', 'error', 'issued', 'processing']).lte('next_attempt_at', new Date().toISOString())
+      .or('send_email.eq.true,provider_id.is.null')
       .order('created_at').limit(3);
     if (error) throw error;
     let processed = 0;

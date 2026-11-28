@@ -5,7 +5,7 @@ import { resolve, dirname } from 'node:path';
 
 // Execute the actual Edge Function with isolated, in-memory external services.
 // No network, database credentials, email or payment provider are used.
-export async function loadFunction(name, { client, stripe = {}, env = {}, transform, StripeSDK, externalModules = {} } = {}) {
+export async function loadFunction(name, { client, stripe = {}, env = {}, transform, StripeSDK, externalModules = {}, fetchImplementation } = {}) {
   let handler;
   class Stripe {
     constructor() { return stripe; }
@@ -15,7 +15,7 @@ export async function loadFunction(name, { client, stripe = {}, env = {}, transf
   const context = vm.createContext({
     Request, Response, Headers, URL, FormData, Blob, Uint8Array, TextEncoder, TextDecoder, AbortSignal,
     crypto: globalThis.crypto, btoa, atob, console: { error() {}, log() {} },
-    fetch() { throw new Error('Network is disabled in security tests'); },
+    fetch: fetchImplementation || (() => { throw new Error('Network is disabled in security tests'); }),
     Deno: {
       env: { get: key => ({ SUPABASE_URL: 'https://test.invalid', SUPABASE_SERVICE_ROLE_KEY: 'fake', STRIPE_SECRET_KEY: 'fake', ...env })[key] },
       serve: value => { handler = value; },

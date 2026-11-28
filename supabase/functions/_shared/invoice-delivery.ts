@@ -23,6 +23,22 @@ export async function invoiceRecord(client: any, kind: string, id: string) {
     .select(kind === 'order' ? '*,order_items(*),payments(*)' : '*,quotes(*,quote_items(*)),orders(id,payment_status,is_test)')
     .eq('id', id).single();
   if (error || !data) throw new ApiError(404, 'invoice_record', 'Encomenda não encontrada.');
+  if (kind === 'order' && !data.order_items?.length) {
+    const { data: quotes, error: quoteError } = await client.from('quotes')
+      .select('*,quote_items(*),project_requests(customer_name,customer_email,customer_nif)')
+      .eq('order_id', data.id).limit(2);
+    if (quoteError) throw quoteError;
+    const quote = quotes?.length === 1 ? quotes[0] : null;
+    if (!quote?.quote_items?.length || !['total_amount','subtotal_amount','discount_amount','shipping_amount']
+      .every(field => Number(quote[field] || 0) === Number(data[field] || 0))) {
+      throw new ApiError(422, 'invoice_items', 'Este pagamento antigo não tem artigos associados. Confirma o orçamento antes de preparar a fatura.');
+    }
+    const project = Array.isArray(quote.project_requests) ? quote.project_requests[0] : quote.project_requests;
+    data.order_items = quote.quote_items.map((item: any) => ({ ...item, name: item.description }));
+    data.customer_nif = data.customer_nif || project?.customer_nif || null;
+    data.customer_name = data.customer_name || project?.customer_name || null;
+    data.customer_email = data.customer_email || project?.customer_email || null;
+  }
   // A personalized Checkout is invoiced using its settled order snapshot.
   if (kind === 'project' && data.orders?.some((o: any) => o.payment_status === 'paid')) {
     const order = data.orders.find((o: any) => o.payment_status === 'paid' && !o.is_test);
@@ -37,7 +53,8 @@ export function fullyPaid(kind: string, row: any, preview: any) {
     if (row.is_test || row.payment_status !== 'paid' || row.order_status === 'cancelled') return false;
     if (row.payment_provider === 'stripe' && !row.stripe_checkout_session_id?.startsWith('cs_live_')) return false;
     const payments = row.payments || [];
-    return payments.some((p: any) => p.status === 'paid' && Number(p.gross_amount) === preview.total)
+    return (payments.some((p: any) => p.status === 'paid' && Number(p.gross_amount) === preview.total)
+      || (row.payment_provider === 'manual' && row.paid_at && Number(row.manual_received_amount) === preview.total))
       && payments.every((p: any) => !Number(p.refunded_amount || 0));
   }
   return row.fulfillment_status !== 'cancelled' && !row.payment_needs_confirmation
@@ -52,9 +69,10 @@ async function checkRecipient(settings: any, preview: any) {
   }
 }
 
-export async function queueInvoice(kind: string, id: string, automatic = false, client = serviceClient()) {
+export async function queueInvoice(kind: string, id: string, automatic = false, client = serviceClient(), options: { sendEmail?: boolean; prepareOnly?: boolean } = {}) {
+  const sendEmail = options.sendEmail !== false;
   const settings = await invoiceSettings(client);
-  if (!invoiceReadiness(settings).ready || (automatic && !settings.auto_enabled)) return { queued: false, reason: 'configuration' };
+  if ((!invoiceReadiness(settings).ready && !options.prepareOnly) || (automatic && !settings.auto_enabled)) return { queued: false, reason: 'configuration' };
   const source = await invoiceRecord(client, kind, id);
   // Automatic billing applies to new, live site checkouts only. Historical and
   // manually entered orders require the explicit CRM action, avoiding backfills.
@@ -62,20 +80,46 @@ export async function queueInvoice(kind: string, id: string, automatic = false, 
     || Date.parse(source.record.created_at) < Date.parse(settings.enabled_at))) return { queued: false, reason: 'manual_review' };
   const preview = invoicePreview(source.kind, source.record);
   if (!fullyPaid(source.kind, source.record, preview)) throw new ApiError(409, 'invoice_payment', 'Confirma primeiro o pagamento integral.');
-  await checkRecipient(settings, preview);
+  if (sendEmail) await checkRecipient(settings, preview);
   const snapshotHash = await sha256(JSON.stringify(preview));
   const values = { canonical_key: source.canonical, entity_kind: source.kind, entity_id: source.record.id,
-    preview, snapshot_hash: snapshotHash, status: 'queued' };
+    preview, snapshot_hash: snapshotHash, status: 'queued', send_email: sendEmail };
   const { error } = await client.from('invoice_jobs').upsert(values, { onConflict: 'canonical_key', ignoreDuplicates: true });
   if (error) throw error;
   const { data: job, error: readError } = await client.from('invoice_jobs').select('*').eq('canonical_key', source.canonical).single();
   if (readError) throw readError;
-  if (job.snapshot_hash !== snapshotHash && !job.provider_id && !job.lease_until && !automatic) {
+  if ((job.snapshot_hash !== snapshotHash || (!options.prepareOnly && job.send_email !== sendEmail))
+    && !job.provider_id && !job.lease_until && !automatic) {
     const { error: refreshError } = await client.from('invoice_jobs').update({ preview, snapshot_hash: snapshotHash,
-      status: 'queued', last_error: null, next_attempt_at: new Date().toISOString() }).eq('id', job.id).is('provider_id', null).is('lease_until', null);
+      ...(!options.prepareOnly ? { send_email: sendEmail } : {}), status: 'queued', last_error: null,
+      next_attempt_at: new Date().toISOString() }).eq('id', job.id).is('provider_id', null).is('lease_until', null);
     if (refreshError) throw refreshError;
   }
   return { queued: true, id: job.id };
+}
+
+export async function prepareHistoricalInvoices(client = serviceClient()) {
+  const { data: orders, error: orderError } = await client.from('orders').select('id,order_number,order_status,is_test,stripe_checkout_session_id')
+    .eq('is_test', false).limit(500);
+  const { data: projects, error: projectError } = await client.from('project_requests').select('id,project_number,fulfillment_status').limit(500);
+  if (orderError || projectError) throw orderError || projectError;
+  if (orders?.length === 500 || projects?.length === 500) throw new ApiError(422, 'batch_limit', 'Divide o histórico em lotes antes de continuar.');
+  const prepared = [], pending = [], seen = new Set<string>();
+  for (const entry of [...(orders || []).map((row: any) => ({ kind: 'order', row })),
+    ...(projects || []).map((row: any) => ({ kind: 'project', row }))]) {
+    const { kind, row } = entry;
+    if (row.is_test || row.stripe_checkout_session_id?.startsWith('cs_test_')
+      || ['draft','cancelled'].includes(row.order_status || row.fulfillment_status)) continue;
+    const reference = row.order_number || row.project_number;
+    try {
+      const source = await invoiceRecord(client, kind, row.id);
+      if (seen.has(source.canonical)) continue;
+      seen.add(source.canonical);
+      const result = await queueInvoice(kind, row.id, false, client, { sendEmail: false, prepareOnly: true });
+      prepared.push({ reference, id: result.id });
+    } catch (error) { pending.push({ reference, reason: error instanceof Error ? error.message : 'Confirma os dados desta encomenda.' }); }
+  }
+  return { prepared, pending, emailSent: false };
 }
 
 export async function queueAutomaticInvoice(id: string) {
@@ -89,6 +133,27 @@ export function providerPdfUrl(raw: string) {
     throw new Error('Endereço de PDF da Facturalusa inválido.');
   }
   return url.href;
+}
+
+export async function invoicePdfBytes(pdf: Response) {
+  const maximum = 10 * 1024 * 1024;
+  if (!pdf.ok || !pdf.body || Number(pdf.headers.get('content-length')) > maximum) throw new ApiError(502, 'invoice_pdf', 'Não foi possível obter o PDF original.');
+  const reader = pdf.body.getReader(), chunks: Uint8Array[] = [];
+  let total = 0;
+  try {
+    while (true) {
+      const { value, done } = await reader.read();
+      if (done) break;
+      total += value.byteLength;
+      if (total > maximum) { await reader.cancel(); throw new ApiError(502, 'invoice_pdf', 'O PDF ultrapassa o tamanho permitido.'); }
+      chunks.push(value);
+    }
+  } finally { reader.releaseLock(); }
+  const bytes = new Uint8Array(total);
+  let offset = 0;
+  for (const chunk of chunks) { bytes.set(chunk, offset); offset += chunk.byteLength; }
+  if (new TextDecoder().decode(bytes.slice(0, 5)) !== '%PDF-') throw new ApiError(502, 'invoice_pdf', 'O ficheiro devolvido não é um PDF válido.');
+  return bytes;
 }
 
 export async function createProviderInvoice(job: any, settings: any, call: any) {
@@ -173,7 +238,7 @@ export async function processInvoiceJob(id: string, client = serviceClient()) {
   try {
     const source = await invoiceRecord(client, job.entity_kind, job.entity_id);
     const current = invoicePreview(source.kind, source.record);
-    await checkRecipient(settings, current);
+    if (job.send_email !== false) await checkRecipient(settings, current);
     if (!fullyPaid(source.kind, source.record, current) || await sha256(JSON.stringify(current)) !== job.snapshot_hash) {
       throw new Error('A encomenda mudou desde a preparação. Confirma os dados antes de emitir ou enviar.');
     }
@@ -181,6 +246,10 @@ export async function processInvoiceJob(id: string, client = serviceClient()) {
       const issued = await createProviderInvoice(job, settings, facturalusaClient(token));
       await save({ ...issued, status: 'issued', last_error: null });
       Object.assign(job, issued);
+    }
+    if (job.send_email === false) {
+      await save({ status: 'issued', lease_until: null, lease_token: null, last_error: null });
+      return { processed: true, number: job.document_number, issued: true, sent: false };
     }
     if (!job.email_sent_at) {
       if (!job.first_email_attempt_at) {

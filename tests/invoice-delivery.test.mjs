@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { database, loadFunction } from './security-harness.mjs';
+import { database, loadFunction, post } from './security-harness.mjs';
 
 const modulePath = 'supabase/functions/_shared/invoice-delivery.ts';
 const env = { FACTURALUSA_PRODUCTION_TOKEN: 'fixture-live-key', RESEND_API_KEY: 'fixture-email-key' };
@@ -30,6 +30,13 @@ test('partial, refunded and Stripe test payments cannot be issued', async () => 
   assert.equal(api.fullyPaid('order', { ...row, stripe_checkout_session_id: 'cs_test_fixture' }, preview), false);
   assert.equal(api.fullyPaid('order', { ...row, payments: [{ status: 'paid', gross_amount: 2870, refunded_amount: 50 }] }, preview), false);
   assert.equal(api.fullyPaid('project', { payment_received_amount: 1000 }, preview), false);
+});
+
+test('an old manual settlement remains valid when the received amount and date are recorded without a payment ledger row', async () => {
+  const api = await delivery(database(() => ({ data: null })));
+  const row = { payment_provider: 'manual', payment_status: 'paid', paid_at: '2026-11-04T12:00:00Z', manual_received_amount: 2870, payments: [] };
+  assert.equal(api.fullyPaid('order', row, preview), true);
+  assert.equal(api.fullyPaid('order', { ...row, manual_received_amount: 2800 }, preview), false);
 });
 
 test('the provider receives named exempt articles, postage and the exact reviewed total', async () => {
@@ -85,4 +92,73 @@ test('an inactive configuration makes no claims and sends nothing', async () => 
   const api = await delivery(client);
   assert.equal((await api.processInvoiceJob('fixture', client)).processed, false);
   assert.equal(client.calls.length, 1);
+});
+
+const fixtureId = 'aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee';
+const legacyOrder = { id: fixtureId, project_request_id: 'fixture-project', order_number: 'LE-FIXTURE',
+  order_items: [], subtotal_amount: 2380, total_amount: 2380, shipping_amount: 0, discount_amount: 0,
+  payment_status: 'paid', payment_provider: 'manual', payments: [{ status: 'paid', gross_amount: 2380 }], customer_nif: null };
+const legacyQuote = { subtotal_amount: 2380, total_amount: 2380, shipping_amount: 0, discount_amount: 0,
+  quote_items: [{ description: 'Vila Encantada', quantity: 2, unit_amount: 1190, line_amount: 2380 }],
+  project_requests: { customer_name: 'Cliente fictício', customer_nif: '999999990', customer_email: 'fixture@example.invalid' } };
+
+test('legacy payment without lines uses its exact matching quote without modifying the order', async () => {
+  const client = database(q => ({ data: q.table === 'orders' ? structuredClone(legacyOrder) : [legacyQuote] }));
+  const api = await delivery(client);
+  const source = await api.invoiceRecord(client, 'order', fixtureId);
+  assert.equal(source.record.order_items[0].name, 'Vila Encantada');
+  assert.equal(source.record.customer_nif, '999999990');
+  assert.equal(client.calls.some(q => q.operation !== 'select'), false);
+});
+
+test('legacy quote with different amounts is blocked with a clear validation error', async () => {
+  const client = database(q => ({ data: q.table === 'orders' ? structuredClone(legacyOrder) : [{ ...legacyQuote, total_amount: 2381 }] }));
+  const api = await delivery(client);
+  await assert.rejects(api.invoiceRecord(client, 'order', fixtureId), error => error.status === 422 && error.code === 'invoice_items');
+});
+
+const auth = 'Bearer test.' + Buffer.from(JSON.stringify({ aal: 'aal2' })).toString('base64url') + '.test';
+test('preparing a legacy invoice succeeds while production is unconfigured and does not issue or send', async () => {
+  const client = database(q => q.table === 'admin_users' ? { data: { active: true, role: 'owner' } }
+    : q.table === 'orders' ? { data: structuredClone(legacyOrder) }
+    : q.table === 'quotes' ? { data: [legacyQuote] }
+    : q.table === 'invoice_settings' ? { data: { model_approved_at: '2026-11-28' } } : { data: null });
+  client.auth = { getUser: async () => ({ data: { user: { id: 'fixture-user' } } }) };
+  const { handler } = await loadFunction('facturalusa-api', { client });
+  const response = await handler(post({ action: 'prepare', kind: 'order', id: fixtureId }, { authorization: auth }));
+  assert.equal(response.status, 200);
+  const result = await response.json();
+  assert.equal(result.preview.customer.nif, '999999990');
+  assert.equal(result.settings.ready, false);
+  assert.equal(result.issued, false);
+  assert.equal(result.sent, false);
+  assert.equal(client.calls.filter(q => q.operation !== 'select').every(q => q.table === 'audit_log'), true);
+});
+
+test('download returns the original authenticated PDF without sending email', async () => {
+  const client = database(q => q.table === 'admin_users' ? { data: { active: true, role: 'owner' } }
+    : q.table === 'orders' ? { data: { ...legacyOrder, order_items: [{ name: 'Vila Encantada', quantity: 2, line_amount: 2380 }] } }
+    : { data: { document_number: 'FS FIXTURE/1', pdf_url: 'https://facturalusa.pt/files/fixture.pdf', send_email: false } });
+  client.auth = { getUser: async () => ({ data: { user: { id: 'fixture-user' } } }) };
+  let calls = 0;
+  const { handler } = await loadFunction('facturalusa-api', { client, fetchImplementation: async url => {
+    calls++; assert.equal(url, 'https://facturalusa.pt/files/fixture.pdf'); return new Response('%PDF-fixture-original');
+  } });
+  const response = await handler(post({ action: 'download', kind: 'order', id: fixtureId }, { authorization: auth }));
+  assert.equal(response.status, 200);
+  assert.equal(response.headers.get('content-type'), 'application/pdf');
+  assert.match(response.headers.get('content-disposition'), /attachment/);
+  assert.equal(await response.text(), '%PDF-fixture-original');
+  assert.equal(calls, 1);
+  assert.equal(client.calls.every(q => q.operation === 'select'), true);
+});
+
+test('historical preparation stores download-only delivery even before the live key exists', async () => {
+  const readyOrder = { ...legacyOrder, order_items: [{ name: 'Vila Encantada', quantity: 2, line_amount: 2380 }] };
+  const client = database(q => q.table === 'invoice_settings' ? { data: { model_approved_at: '2026-11-28' } }
+    : q.table === 'orders' ? { data: readyOrder } : { data: { id: 'fixture-job', snapshot_hash: 'other', provider_id: null } });
+  const api = await delivery(client);
+  const result = await api.queueInvoice('order', fixtureId, false, client, { sendEmail: false, prepareOnly: true });
+  assert.equal(result.queued, true);
+  assert.equal(client.calls.find(q => q.operation === 'upsert').values.send_email, false);
 });

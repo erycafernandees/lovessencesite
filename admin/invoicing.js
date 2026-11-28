@@ -15,7 +15,7 @@ export function setupInvoicing({ root, kind, id, call, escape, money }) {
       if (!doc) return;
       const message = document.createElement('p');
       message.textContent = doc.document_number
-        ? doc.document_number + (doc.email_sent_at ? ' · Email enviado' : ' · Envio pendente')
+        ? doc.document_number + (doc.email_sent_at ? ' · Email enviado' : doc.send_email === false ? ' · Envio manual' : ' · Envio pendente')
         : doc.status === 'processing' ? 'Fatura em processamento.' : 'Preparação pendente.';
       documentArea.append(message);
       if (doc.pdf_url) {
@@ -24,10 +24,24 @@ export function setupInvoicing({ root, kind, id, call, escape, money }) {
           const link = document.createElement('a');
           link.href = url.href; link.target = '_blank'; link.rel = 'noopener noreferrer'; link.textContent = 'Abrir fatura';
           documentArea.append(link);
+          const download = document.createElement('button');
+          download.type = 'button'; download.className = 'secondary'; download.textContent = 'Descarregar PDF';
+          download.addEventListener('click', async () => {
+            download.disabled = true;
+            try {
+              const { blob } = await call({ action: 'download', kind, id });
+              const localUrl = URL.createObjectURL(blob), anchor = document.createElement('a');
+              anchor.href = localUrl; anchor.download = String(doc.document_number).replace(/[^A-Za-z0-9_-]/g, '-') + '.pdf';
+              document.body.append(anchor); anchor.click(); anchor.remove();
+              setTimeout(() => URL.revokeObjectURL(localUrl), 1000);
+            } catch (error) { section.querySelector('.invoice-feedback').textContent = error.message || 'Não foi possível descarregar o PDF.'; }
+            finally { download.disabled = false; }
+          });
+          documentArea.append(download);
         }
       }
       if (doc.last_error) { const error = document.createElement('p'); error.textContent = doc.last_error; documentArea.append(error); }
-      if (doc.email_sent_at) section.querySelector('.invoice-issue')?.remove();
+      if (doc.document_number) section.querySelectorAll('.invoice-issue').forEach(button => button.remove());
     } catch (_) { /* The preparation action reports any unavailable backend. */ }
   };
   loadDocument();
@@ -58,19 +72,21 @@ export function setupInvoicing({ root, kind, id, call, escape, money }) {
         + '<h4>Email para revisão</h4><p><strong>Para:</strong> ' + escape(p.email.to || 'Por indicar')
         + '<br><strong>Assunto:</strong> ' + escape(p.email.subject) + '</p><p class="invoice-email-copy">' + escape(p.email.text) + '</p>';
       feedback.textContent = result.settings?.message || 'Preparação guardada.';
-      const issue = document.createElement('button');
-      issue.type = 'button'; issue.className = 'invoice-issue'; issue.textContent = 'Emitir e enviar fatura';
-      issue.disabled = !result.settings?.ready || !result.fullyPaid;
-      issue.addEventListener('click', async () => {
-        issue.disabled = true;
-        feedback.textContent = 'A emitir e enviar a fatura…';
-        try {
-          const issued = await call({ action: 'issue', kind, id });
-          feedback.textContent = issued.sent ? 'Fatura emitida e enviada.' : (issued.message || 'O pedido ficou em processamento.');
-        } catch (error) { feedback.textContent = error.message || 'Não foi possível emitir a fatura.'; issue.disabled = false; }
-        await loadDocument();
-      });
-      target.append(issue);
+      for (const sendEmail of [false, true]) {
+        const issue = document.createElement('button');
+        issue.type = 'button'; issue.className = 'invoice-issue'; issue.textContent = sendEmail ? 'Emitir e enviar por email' : 'Emitir fatura para descarregar';
+        issue.disabled = !result.settings?.ready || !result.fullyPaid;
+        issue.addEventListener('click', async () => {
+          target.querySelectorAll('.invoice-issue').forEach(button => { button.disabled = true; });
+          feedback.textContent = sendEmail ? 'A emitir e enviar a fatura…' : 'A emitir a fatura…';
+          try {
+            const issued = await call({ action: 'issue', kind, id, sendEmail });
+            feedback.textContent = issued.sent ? 'Fatura emitida e enviada.' : issued.issued ? 'Fatura emitida. Já podes descarregar o PDF.' : (issued.message || 'O pedido ficou em processamento.');
+          } catch (error) { feedback.textContent = error.message || 'Não foi possível emitir a fatura.'; target.querySelectorAll('.invoice-issue').forEach(button => { button.disabled = false; }); }
+          await loadDocument();
+        });
+        target.append(issue);
+      }
       await loadDocument();
     } catch (error) { feedback.textContent = error.message || 'Não foi possível preparar a fatura.'; }
     finally { button.disabled = false; }

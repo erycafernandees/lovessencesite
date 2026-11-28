@@ -2,7 +2,7 @@ import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js
 
 import { prepareGalleryPhoto } from './gallery-photo.js';
 import { setupReviews } from './reviews-workspace.js?v=20261123-photos-legacy';
-import { setupInvoicing, setupInvoiceTest } from './invoicing.js?v=20261128-approved';
+import { setupInvoicing, setupInvoiceTest } from './invoicing.js?v=20261128-download';
 
 const config = window.LOVE_COMMERCE_CONFIG || {};
 const loginCard = document.getElementById('login-card');
@@ -341,6 +341,7 @@ async function invoiceApi(body) {
     method: 'POST', headers: { 'Content-Type': 'application/json', apikey: config.supabaseAnonKey,
       Authorization: `Bearer ${session.access_token}` }, body: JSON.stringify(body),
   });
+  if (response.ok && body.action === 'download') return { blob: await response.blob() };
   const data = await response.json().catch(() => ({}));
   if (!response.ok) throw new Error(data.message || 'Não foi possível preparar a faturação.');
   return data;
