@@ -744,11 +744,13 @@ async function loadOrderTotals() {
   button.disabled = true;
   panel.textContent = 'A calcular…';
   try {
-    const { data, error } = await supabase.rpc('admin_order_totals').single();
+    const { data, error } = await supabase.rpc('admin_order_payment_totals').single();
     if (error) throw error;
-    const direct = Number(data.direct_amount);
-    const custom = Number(data.custom_amount);
-    panel.innerHTML = [['Total geral', direct + custom], ['Diretas', direct], ['Personalizadas', custom]]
+    const direct = Number(data.direct_received);
+    const custom = Number(data.custom_received);
+    const directPending = Number(data.direct_pending);
+    const customPending = Number(data.custom_pending);
+    panel.innerHTML = [['Total geral recebido', direct + custom], ['Diretas · Recebido', direct], ['Personalizadas · Recebido', custom], ['Total geral a receber', directPending + customPending], ['Diretas · A receber', directPending], ['Personalizadas · A receber', customPending]]
       .map(([label, amount]) => `<div class="summary-card"><span>${label}</span><strong>${money(amount)}</strong></div>`).join('');
   } catch {
     panel.textContent = 'Não foi possível carregar o total. Clica em Atualizar para tentar novamente.';
