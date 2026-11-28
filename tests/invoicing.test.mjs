@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
 import { invoicePreview, sandboxInvoice } from '../supabase/functions/_shared/invoicing.mjs';
 import { database, loadFunction, post } from './security-harness.mjs';
 
@@ -50,6 +51,7 @@ test('test invoice is fixed, named, exempt, idempotent and never sent', async ()
     const path = new URL(url).pathname;
     paths.push(path);
     if (path.endsWith('/subscription/status')) return Response.json({ active: true, environment: 'Teste' });
+    if (path.endsWith('/customers/find')) return Response.json({ vat_number: '999999990', email: null, mobile: null });
     if (path.endsWith('/items/find')) return Response.json({ id: 5, description: 'Vila Encantada' });
     const sale = JSON.parse(init.body);
     assert.equal(sale.customer, 'demo');
@@ -63,7 +65,7 @@ test('test invoice is fixed, named, exempt, idempotent and never sent', async ()
   } });
   assert.equal(result.total, 2380);
   assert.equal(result.emailSent, false);
-  assert.equal(paths.length, 3);
+  assert.equal(paths.length, 4);
 });
 
 test('an authorization failure does not create provider items or invoices', async () => {
@@ -71,6 +73,28 @@ test('an authorization failure does not create provider items or invoices', asyn
   await assert.rejects(sandboxInvoice({ token: 'fake', customer: 'demo', request: async () => {
     calls++; return Response.json('Ocorreu um erro inesperado.', { status: 403 });
   } }), /HTTP 403/);
+  assert.equal(calls, 1);
+});
+
+test('403 fallback accepts only the exact independently verified test credential', async () => {
+  const paths = [];
+  await assert.rejects(sandboxInvoice({ token: 'fixture-test-key', customer: 'demo',
+    trustedTestFingerprint: createHash('sha256').update('fixture-test-key').digest('hex'),
+    request: async url => {
+      paths.push(new URL(url).pathname);
+      if (url.endsWith('/subscription/status')) return Response.json({}, { status: 403 });
+      return Response.json({ vat_number: '999999990', email: 'real-client@example.invalid' });
+    },
+  }), /cliente genérico/);
+  assert.deepEqual(paths, ['/api/v2/subscription/status', '/api/v2/customers/find']);
+});
+
+test('a rotated credential cannot use the verified test credential fallback', async () => {
+  let calls = 0;
+  await assert.rejects(sandboxInvoice({ token: 'rotated-key', customer: 'demo',
+    trustedTestFingerprint: createHash('sha256').update('fixture-test-key').digest('hex'),
+    request: async () => { calls++; return Response.json({}, { status: 403 }); },
+  }), /HTTP 403/);
   assert.equal(calls, 1);
 });
 
