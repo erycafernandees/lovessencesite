@@ -55,8 +55,8 @@
       <button type="button" id="invoice-test-button">Fatura de teste</button>
     </nav>
     <section class="workspace" id="admin-totals-workspace" hidden>
-      <div class="toolbar"><h1>Total geral das encomendas</h1><button type="button" class="secondary" id="refresh-totals">Atualizar</button></div>
-      <p>Encomendas reais confirmadas de todo o histórico, incluindo valores por receber. Cada personalizada conta uma vez.</p>
+      <div class="toolbar"><h1>Resumo financeiro das encomendas</h1><button type="button" class="secondary" id="refresh-totals">Atualizar</button></div>
+      <p>Valores recebidos separados dos pagamentos pendentes. Cada encomenda personalizada conta uma vez.</p>
       <div class="summary-grid" id="order-totals" aria-live="polite"></div>
     </section>
     <section class="workspace" id="admin-orders-workspace">
@@ -189,7 +189,7 @@
     </section>
   </div>
   <script src="/assets/js/commerce-config.js"></script>
-  <script type="module" src="/admin/admin.js?v=20261128-invoicing"></script>
+  <script type="module" src="/admin/admin.js?v=20261128-payment-totals"></script>
 </body>
 </html>
 
