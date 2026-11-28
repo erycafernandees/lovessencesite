@@ -338,3 +338,19 @@
 .invoice-totals{margin:1rem 0}.invoice-totals>div{display:flex;justify-content:space-between;gap:1rem}
 .invoice-totals dd{margin:0}.invoice-section button:disabled{opacity:.6;cursor:wait}
 .invoice-section .invoice-preview{overflow-wrap:anywhere}
+
+/* Financial summary: desktop by payment state; narrow screens by order category. */
+#order-totals{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:1rem}
+#order-totals .summary-card{min-width:0}
+#order-totals .summary-card:nth-child(n+4) strong{color:#a16a24}
+@media(max-width:700px){
+  #order-totals{grid-template-columns:repeat(2,minmax(0,1fr));gap:.65rem}
+  #order-totals .summary-card{padding:.8rem;min-width:0}
+  #order-totals .summary-card span{display:block;min-height:2.4em;line-height:1.2}
+  #order-totals .summary-card:nth-child(1){order:1}
+  #order-totals .summary-card:nth-child(4){order:2}
+  #order-totals .summary-card:nth-child(2){order:3}
+  #order-totals .summary-card:nth-child(5){order:4}
+  #order-totals .summary-card:nth-child(3){order:5}
+  #order-totals .summary-card:nth-child(6){order:6}
+}
