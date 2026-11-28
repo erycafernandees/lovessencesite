@@ -738,14 +738,38 @@ document.querySelectorAll('.tabs button[data-view]').forEach(button => button.ad
   loadView();
 }));
 
+function financialPeriodBounds() {
+  const period = document.getElementById('financial-period').value;
+  if (period === 'all') return null;
+  if (period === 'custom') {
+    const start_date = document.getElementById('financial-from').value;
+    const end_date = document.getElementById('financial-to').value;
+    return start_date && end_date && start_date <= end_date ? {start_date,end_date} : false;
+  }
+  const parts = new Intl.DateTimeFormat('en-CA',{timeZone:'Europe/Lisbon',year:'numeric',month:'numeric',day:'numeric'}).formatToParts(new Date());
+  const y = Number(parts.find(p=>p.type==='year').value);
+  const m = Number(parts.find(p=>p.type==='month').value)-1;
+  let a,b;
+  const d=(year,month,day)=>new Date(Date.UTC(year,month,day)).toISOString().slice(0,10);
+  if(period==='month'){a=d(y,m,1);b=d(y,m+1,0);}
+  if(period==='previous'){a=d(y,m-1,1);b=d(y,m,0);}
+  if(period==='quarter'){const q=Math.floor(m/3)*3;a=d(y,q,1);b=d(y,q+3,0);}
+  if(period==='year'){a=d(y,0,1);b=d(y,11,31);}
+  if(period==='previousyear'){a=d(y-1,0,1);b=d(y-1,11,31);}
+  return {start_date:a,end_date:b};
+}
+let financialRequest=0;
 async function loadOrderTotals() {
   const panel = document.getElementById('order-totals');
   const button = document.getElementById('refresh-totals');
-  if (button.disabled) return;
+  const request=++financialRequest;
+  const bounds=financialPeriodBounds();
+  if(bounds===false){panel.textContent='Seleciona um intervalo de datas válido.';button.disabled=false;return;}
   button.disabled = true;
   panel.textContent = 'A calcular…';
   try {
-    const { data, error } = await supabase.rpc('admin_order_payment_totals').single();
+    const { data, error } = await (bounds ? supabase.rpc('admin_order_payment_totals_period',bounds) : supabase.rpc('admin_order_payment_totals')).single();
+    if(request!==financialRequest)return;
     if (error) throw error;
     const direct = Number(data.direct_received);
     const custom = Number(data.custom_received);
@@ -754,12 +778,19 @@ async function loadOrderTotals() {
     panel.innerHTML = [['Total geral recebido', direct + custom], ['Diretas · Recebido', direct], ['Personalizadas · Recebido', custom], ['Total geral a receber', directPending + customPending], ['Diretas · A receber', directPending], ['Personalizadas · A receber', customPending]]
       .map(([label, amount]) => `<div class="summary-card"><span>${label}</span><strong>${money(amount)}</strong></div>`).join('');
   } catch {
-    panel.textContent = 'Não foi possível carregar o total. Clica em Atualizar para tentar novamente.';
+    if(request===financialRequest)panel.textContent = 'Não foi possível carregar o total. Clica em Atualizar para tentar novamente.';
   } finally {
-    button.disabled = false;
+    if(request===financialRequest)button.disabled = false;
   }
 }
 document.getElementById('refresh-totals').addEventListener('click', loadOrderTotals);
+document.getElementById('financial-period').addEventListener('change',()=>{
+  const custom=document.getElementById('financial-period').value==='custom';
+  document.getElementById('financial-custom').hidden=!custom;
+  document.getElementById('financial-date-note').hidden=document.getElementById('financial-period').value==='all';
+  loadOrderTotals();
+});
+for(const id of ['financial-from','financial-to'])document.getElementById(id).addEventListener('change',loadOrderTotals);
 
 let checkoutErrorRows = [];
 let checkoutErrorLoading = false;
