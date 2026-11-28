@@ -1,0 +1,34 @@
+name: Processar faturas Love Essences
+
+on:
+  schedule:
+    - cron: '*/15 * * * *'
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/invoice-delivery.yml']
+
+permissions:
+  id-token: write
+  contents: read
+
+concurrency:
+  group: love-essences-invoices
+  cancel-in-progress: false
+
+jobs:
+  invoices:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Processar faturas pendentes
+        shell: bash
+        run: |
+          set -euo pipefail
+          oidc_json=$(curl --fail --silent --show-error --max-time 30 \
+            -H "Authorization: bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" \
+            "$ACTIONS_ID_TOKEN_REQUEST_URL&audience=love-essences-invoices")
+          token=$(printf '%s' "$oidc_json" | jq -er '.value')
+          curl --fail --silent --show-error --max-time 180 -X POST \
+            'https://qjtblalogacenjxponpi.supabase.co/functions/v1/invoice-worker' \
+            -H "Authorization: Bearer $token" -H 'Content-Type: application/json' --data '{}'

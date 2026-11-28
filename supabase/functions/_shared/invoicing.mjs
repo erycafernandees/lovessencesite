@@ -47,14 +47,14 @@ export function invoicePreview(kind, record) {
 }
 
 export function facturalusaClient(token, request = fetch) {
-  if (!token?.trim()) throw new Error('A chave de testes da Facturalusa não está configurada.');
+  if (!token?.trim()) throw new Error('A chave da Facturalusa não está configurada.');
   return async (path, body) => {
     const response = await request('https://facturalusa.pt/api/v2' + path, {
       method: body ? 'POST' : 'GET', redirect: 'error', signal: AbortSignal.timeout(20000),
       headers: { Authorization: 'Bearer ' + token.trim(), Accept: 'application/json', 'Content-Type': 'application/json' },
       ...(body ? { body: JSON.stringify(body) } : {}),
     });
-    if (!response.ok) throw new Error('A Facturalusa recusou a ligação de testes (HTTP ' + response.status + '). Verifica a chave da subscrição de testes.');
+    if (!response.ok) throw new Error('A Facturalusa recusou a ligação (HTTP ' + response.status + '). Verifica a chave da subscrição.');
     try { return await response.json(); }
     catch { throw new Error('A Facturalusa não devolveu uma resposta válida.'); }
   };

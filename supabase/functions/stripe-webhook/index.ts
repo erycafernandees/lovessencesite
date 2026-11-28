@@ -1,6 +1,7 @@
 import Stripe from "npm:stripe@22.5.0";
 import { ApiError, deliverQueuedEmail, handleError, json, readBodyText, serviceClient, stripeClient } from "../_shared/core.ts";
 import { validatePaidCheckout } from "../_shared/payment-validation.ts";
+import { queueAutomaticInvoice } from "../_shared/invoice-delivery.ts";
 
 async function recordPaidSession(session: Stripe.Checkout.Session): Promise<void> {
   const client = serviceClient();
@@ -39,6 +40,7 @@ async function recordPaidSession(session: Stripe.Checkout.Session): Promise<void
   for (const email of finalized?.notifications || []) {
     await deliverQueuedEmail(email.id, email.template, email.recipient, email.payload, true);
   }
+  await queueAutomaticInvoice(orderId);
 }
 
 async function recordSessionState(session: Stripe.Checkout.Session, status: "processing" | "failed"): Promise<void> {

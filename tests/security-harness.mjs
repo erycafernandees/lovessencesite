@@ -13,7 +13,7 @@ export async function loadFunction(name, { client, stripe = {}, env = {}, transf
     static createSubtleCryptoProvider() { return {}; }
   }
   const context = vm.createContext({
-    Request, Response, Headers, URL, FormData, Blob, Uint8Array, TextEncoder, TextDecoder,
+    Request, Response, Headers, URL, FormData, Blob, Uint8Array, TextEncoder, TextDecoder, AbortSignal,
     crypto: globalThis.crypto, btoa, atob, console: { error() {}, log() {} },
     fetch() { throw new Error('Network is disabled in security tests'); },
     Deno: {
@@ -41,7 +41,8 @@ export async function loadFunction(name, { client, stripe = {}, env = {}, transf
   }
   const module = await load(resolve(`supabase/functions/${name}/index.ts`));
   await module.evaluate();
-  return { handler, core: cache.get(resolve('supabase/functions/_shared/core.ts')).namespace };
+  return { handler, core: cache.get(resolve('supabase/functions/_shared/core.ts')).namespace,
+    moduleNamespace: path => cache.get(resolve(path)).namespace };
 }
 
 export function database(resolveQuery) {
