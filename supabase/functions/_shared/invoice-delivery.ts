@@ -171,16 +171,32 @@ export async function createProviderInvoice(job: any, settings: any, call: any) 
   if (String(customer.vat_number || '999999990') !== String(p.customer.nif || '999999990')) throw new Error('O NIF do cliente na Facturalusa não corresponde à preparação.');
   const items = [];
   for (const line of p.lines) {
-    const reference = 'LE-' + (await sha256(line.description)).slice(0, 28);
-    const item = await findOrCreate('items', reference, 'Reference', { reference,
-      description: line.description.slice(0, 200), unit: 'uni', vat: 0, vat_exemption: 'M10', type: 'Produtos acabados e intermédios' });
+    const description = line.description.slice(0, 200);
+    const normalized = description.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toUpperCase();
+    const known: Record<string,string> = {
+      'FRASCOS DE FLOR DE SAL/AZEITE':'FS-AZ',
+      'VELA PERSONALIZADA':'VEL-PERS','VELAS PERSONALIZADAS':'VEL-PERS',
+      'SABONETE PERSONALIZADO':'SAB-PERS','SABONETES PERSONALIZADOS':'SAB-PERS',
+      'MINI DIFUSOR 5 ML':'DIF-05','BLOOM DE NATAL':'BLM-NAT',
+      'VILA ENCANTADA':'VIL-ENC','CAIXA PERSONALIZADA':'CX-PERS'
+    };
+    const words = normalized.match(/[A-Z0-9]+/g) || ['ART'];
+    const significant = words.filter((w:string)=>!['DE','DA','DO','DAS','DOS','E','A','O'].includes(w));
+    const base = known[normalized] || (significant.length ? significant : words).slice(0,3).map((w:string)=>w.slice(0,3)).join('-');
+    const hash = await sha256(line.description);
+    const payload = (reference:string) => ({ reference, description, unit:'uni', vat:0, vat_exemption:'M10', type:'Produtos acabados e intermédios' });
+    let item = await findOrCreate('items', base, 'Reference', payload(base));
+    if(item.description !== description) {
+      const reference = base + '-' + hash.slice(0,4).toUpperCase();
+      item = await findOrCreate('items', reference, 'Reference', payload(reference));
+    }
     if (item.description !== line.description.slice(0, 200)) throw new Error('Confirma a descrição do artigo na Facturalusa.');
     items.push({ id: item.id, quantity: line.quantity, price: Number((line.lineAmount / line.quantity / 100).toFixed(6)),
       ...(line.description.length > 200 ? { details: line.description.slice(200) } : {}), vat: 0, vat_exemption: 'M10' });
   }
   // Shipping is a named exempt line so its M10 reason is explicit as well.
   if (p.shipping) {
-    const shipping = await findOrCreate('items', 'LE-PORTES', 'Reference', { reference: 'LE-PORTES',
+    const shipping = await findOrCreate('items', 'PORTES', 'Reference', { reference: 'PORTES',
       description: 'Portes de envio', unit: 'uni', vat: 0, vat_exemption: 'M10', type: 'Transporte' });
     items.push({ id: shipping.id, quantity: 1, price: p.shipping / 100, vat: 0, vat_exemption: 'M10' });
   }
