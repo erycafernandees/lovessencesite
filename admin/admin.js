@@ -862,7 +862,7 @@ async function loadView() {
 async function loadOrders() {
   document.getElementById('summary-grid').classList.remove('projects-summary');
   const result = await adminApi('list-orders');
-  const rows = result.data || [];
+  const rows = (result.data || []).filter(row => row.payment_provider !== 'stripe' || ['paid', 'partially_refunded', 'refunded'].includes(row.payment_status) || Boolean(row.paid_at));
   selectedTestOrders.clear();
   selectedDraftOrders.clear();
   currentRows = rows;
