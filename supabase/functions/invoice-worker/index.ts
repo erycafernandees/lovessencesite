@@ -1,6 +1,6 @@
 import { createRemoteJWKSet, jwtVerify } from 'npm:jose@6.1.0';
-import { ApiError, handleError, json, serviceClient } from '../_shared/core.ts';
-import { invoiceReadiness, invoiceSettings, processInvoiceJob } from '../_shared/invoice-delivery.ts';
+import { ApiError, handleError, json, serviceClient, sha256 } from '../_shared/core.ts';
+import { invoiceReadiness, invoiceSettings, processInvoiceJob, queueInvoice } from '../_shared/invoice-delivery.ts';
 
 const REPOSITORY = 'erycafernandees/lovessencesite';
 const JWKS = createRemoteJWKSet(new URL('https://token.actions.githubusercontent.com/.well-known/jwks'));
@@ -19,7 +19,17 @@ Deno.serve(async req => {
         || !['schedule', 'workflow_dispatch', 'push'].includes(String(payload.event_name))) throw new Error();
     } catch (_) { throw new ApiError(401, 'unauthorized', 'Não autorizado.'); }
     const client = serviceClient();
-    if (!invoiceReadiness(await invoiceSettings(client)).automatic) return json(req, { active: false, processed: 0 });
+    const settings = await invoiceSettings(client);
+    const readiness = invoiceReadiness(settings);
+    const verified = readiness.ready && await sha256(Deno.env.get('FACTURALUSA_PRODUCTION_TOKEN')!.trim()) === settings.production_token_sha256;
+    if (!readiness.automatic || !verified) return json(req, { active: false, configurationVerified: verified, processed: 0 });
+    const { data: candidates, error: candidateError } = await client.rpc('crm_invoice_candidates', { p_since: settings.enabled_at });
+    if (candidateError) throw candidateError;
+    let queued = 0;
+    for (const candidate of candidates || []) {
+      try { if ((await queueInvoice(candidate.kind, candidate.id, true, client)).queued) queued++; }
+      catch (_) { console.error('Automatic invoice requires review.'); }
+    }
     const { data, error } = await client.from('invoice_jobs').select('id')
       .in('status', ['queued', 'error', 'issued', 'processing']).lte('next_attempt_at', new Date().toISOString())
       .or('send_email.eq.true,provider_id.is.null')
@@ -27,6 +37,6 @@ Deno.serve(async req => {
     if (error) throw error;
     let processed = 0;
     for (const row of data || []) if ((await processInvoiceJob(row.id, client)).processed) processed++;
-    return json(req, { active: true, processed });
+    return json(req, { active: true, configurationVerified: true, queued, processed });
   } catch (error) { return handleError(req, error); }
 });

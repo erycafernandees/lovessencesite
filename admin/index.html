@@ -10,7 +10,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com"/>
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin/>
   <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@400&family=Quicksand:wght@400;500;600&display=swap" rel="stylesheet"/>
-  <link rel="stylesheet" href="/admin/admin.css?v=20261128-settings"/>
+  <link rel="stylesheet" href="/admin/admin.css?v=20261129-crm"/>
 </head>
 <body>
   <main class="auth-shell" id="auth-shell">
@@ -43,7 +43,8 @@
   <div class="admin-app" id="admin-app" hidden>
     <header class="admin-header">
       <a href="/" class="brand"><img src="/assets/love-essences-social-logo.png" alt="Love Essences" class="brand-logo"/><span>Gestão</span></a>
-      <div class="admin-account-actions"><span id="admin-email"></span><details class="admin-settings" id="admin-settings"><summary aria-label="Definições" title="Definições"><span>Definições</span></summary><div class="admin-settings-menu"><button type="button" id="password-settings-button">Alterar palavra-passe</button><button type="button" id="invoice-test-button">Faturação · modelo de teste</button><button type="button" data-settings-view="checkout-errors">Falhas no checkout</button><button type="button" id="logout-button">Terminar sessão</button></div></details></div>
+      <div class="crm-search"><label class="crm-search-label" for="crm-global-search">Pesquisar em todo o CRM</label><input id="crm-global-search" type="search" placeholder="Nome, email, telefone, NIF ou referência…" autocomplete="off" aria-controls="crm-search-results"><div class="crm-popover" id="crm-search-results" aria-live="polite" hidden></div></div>
+      <div class="admin-account-actions"><span id="admin-email"></span><div class="crm-notifications"><button id="crm-notifications-button" type="button" class="secondary crm-bell" aria-label="Notificações" aria-expanded="false" aria-controls="crm-notifications-panel"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 21h4"/></svg><span id="crm-notifications-count" hidden></span></button><section class="crm-popover" id="crm-notifications-panel" aria-label="Central de notificações" hidden><div class="crm-notifications-top"><strong>Notificações</strong><button id="crm-notifications-read-all" type="button" class="crm-read">Marcar todas como lidas</button></div><div id="crm-notifications-list" aria-live="polite"><p class="crm-empty">A carregar…</p></div></section></div><details class="admin-settings" id="admin-settings"><summary aria-label="Definições" title="Definições"><span>Definições</span></summary><div class="admin-settings-menu"><button type="button" id="password-settings-button">Alterar palavra-passe</button><button type="button" id="invoice-test-button">Faturação · modelo de teste</button><button type="button" data-settings-view="checkout-errors">Falhas no checkout</button><button type="button" id="logout-button">Terminar sessão</button></div></details></div>
     </header>
     <nav class="tabs" aria-label="Área administrativa">
       <button class="active" data-view="orders">Diretas</button>
@@ -61,7 +62,7 @@
     <section class="workspace" id="admin-orders-workspace">
       <div class="toolbar">
         <div><p class="eyebrow" id="view-eyebrow">Operação</p><h1 id="view-title">Encomendas diretas</h1></div>
-        <button id="new-order-button" type="button">+ Nova encomenda</button><button id="refresh-button" class="secondary">Atualizar</button>
+        <div class="orders-toolbar-actions"><button id="new-order-button" type="button">+ Nova encomenda</button><button id="refresh-button" class="secondary">Atualizar</button></div>
       </div>
       <div class="summary-grid" id="summary-grid"></div>
       <div class="filters"><label for="admin-search">Pesquisar<input id="admin-search" type="search" placeholder="Referência, cliente, email, estado…" autocomplete="off"/></label><label for="admin-status">Estado<select id="admin-status"><option value="">Todos os estados</option></select></label><label>Canal<select id="admin-channel"><option value="">Todos</option><option value="website">Site</option><option value="whatsapp">WhatsApp</option><option value="instagram">Instagram</option><option value="other">Outro</option></select></label><label>Tipo<select id="admin-tests"><option value="real">Reais</option><option value="test">Testes</option><option value="all">Todos</option></select></label><span id="results-count" aria-live="polite"></span></div>
@@ -188,7 +189,7 @@
     </section>
   </div>
   <script src="/assets/js/commerce-config.js"></script>
-  <script type="module" src="/admin/admin.js?v=20261128-period"></script>
+  <script type="module" src="/admin/admin.js?v=20261129-crm"></script>
 <script>
 document.addEventListener('click',function(e){
   const settings=document.getElementById('admin-settings');

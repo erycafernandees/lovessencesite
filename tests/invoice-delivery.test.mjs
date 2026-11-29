@@ -95,6 +95,54 @@ test('an inactive configuration makes no claims and sends nothing', async () => 
 });
 
 const fixtureId = 'aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee';
+test('automatic billing excludes old payments even when their orders are edited later', async () => {
+  const client = database(q => q.table === 'invoice_settings' ? { data: settings }
+    : { data: { id: fixtureId, paid_at: '2026-11-01', created_at: '2026-11-29', order_items: [{ name: 'Fixture', quantity: 1, line_amount: 100 }] } });
+  const api = await delivery(client);
+  assert.equal((await api.queueInvoice('order', fixtureId, true, client)).reason, 'manual_review');
+  assert.equal(client.calls.every(q => q.operation === 'select'), true);
+});
+
+for (const [provider, sessionId] of [['manual', null], ['stripe', 'cs_live_fixture']]) {
+  test(`a newly confirmed ${provider} payment queues once by canonical reference`, async () => {
+    const record = { id: fixtureId, order_number: 'FIXTURE', customer_email: 'fixture@example.invalid',
+      payment_provider: provider, payment_status: 'paid', paid_at: '2026-11-29', created_at: '2026-11-01',
+      stripe_checkout_session_id: sessionId, manual_received_amount: 100, total_amount: 100,
+      payments: [{ status: 'paid', gross_amount: 100 }], order_items: [{ name: 'Fixture', quantity: 1, line_amount: 100 }] };
+    const client = database(q => q.table === 'invoice_settings' ? { data: settings }
+      : q.table === 'orders' ? { data: record } : { data: { id: 'fixture-job', provider_id: 123 } });
+    const api = await delivery(client);
+    assert.equal((await api.queueInvoice('order', fixtureId, true, client)).queued, true);
+    const writes = client.calls.filter(q => q.operation !== 'select');
+    assert.equal(writes.length, 1);
+    assert.equal(writes[0].operation, 'upsert');
+    assert.equal(writes[0].values.canonical_key, 'order:' + fixtureId);
+    assert.deepEqual(writes[0].filters.find(f => f[0] === 'onConflict'), undefined);
+    assert.equal(client.calls.some(q => q.operation === 'update'), false);
+  });
+}
+
+test('an ambiguous provider failure is held for review and cannot retry issuance automatically', async () => {
+  const record = { id: fixtureId, order_number: 'FIXTURE', payment_status: 'paid', paid_at: '2026-11-29',
+    payment_provider: 'manual', manual_received_amount: 100, total_amount: 100,
+    order_items: [{ name: 'Fixture', quantity: 1, line_amount: 100 }] };
+  const client = database(q => q.table === 'invoice_settings' ? { data: currentSettings }
+    : q.table === 'orders' ? { data: record } : { data: { id: 'fixture-job' } });
+  const hash = async value => Buffer.from(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(value))).toString('hex');
+  const currentSettings = { ...settings, production_token_sha256: await hash(env.FACTURALUSA_PRODUCTION_TOKEN) };
+  const api = await delivery(client);
+  const { invoicePreview } = await import('../supabase/functions/_shared/invoicing.mjs');
+  const currentPreview = invoicePreview('order', record);
+  client.rpc = async name => {
+    assert.equal(name, 'claim_invoice_job');
+    return { data: { id: 'fixture-job', entity_kind: 'order', entity_id: fixtureId, attempts: 1,
+      send_email: false, preview: currentPreview, snapshot_hash: await hash(JSON.stringify(currentPreview)), lease_token: 'fixture-lease' } };
+  };
+  const result = await api.processInvoiceJob('fixture-job', client);
+  assert.equal(result.processed, false);
+  assert.equal(client.calls.filter(q => q.operation === 'update').at(-1).values.status, 'review');
+});
+
 const legacyOrder = { id: fixtureId, project_request_id: 'fixture-project', order_number: 'LE-FIXTURE',
   order_items: [], subtotal_amount: 2380, total_amount: 2380, shipping_amount: 0, discount_amount: 0,
   payment_status: 'paid', payment_provider: 'manual', payments: [{ status: 'paid', gross_amount: 2380 }], customer_nif: null };

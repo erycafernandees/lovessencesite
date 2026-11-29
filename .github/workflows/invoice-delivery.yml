@@ -6,7 +6,7 @@ on:
   workflow_dispatch:
   push:
     branches: [main]
-    paths: ['.github/workflows/invoice-delivery.yml']
+    paths: ['.github/workflows/invoice-delivery.yml', 'supabase/functions/invoice-worker/**', 'supabase/functions/_shared/invoice-delivery.ts']
 
 permissions:
   id-token: write
@@ -31,4 +31,5 @@ jobs:
           token=$(printf '%s' "$oidc_json" | jq -er '.value')
           curl --fail --silent --show-error --max-time 180 -X POST \
             'https://qjtblalogacenjxponpi.supabase.co/functions/v1/invoice-worker' \
-            -H "Authorization: Bearer $token" -H 'Content-Type: application/json' --data '{}'
+            -H "Authorization: Bearer $token" -H 'Content-Type: application/json' --data '{}' | tee /tmp/invoice-result.json
+          jq -e '.configurationVerified == true' /tmp/invoice-result.json > /dev/null

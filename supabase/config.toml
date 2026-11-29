@@ -75,3 +75,6 @@ verify_jwt = false # HMAC signature verified internally
 
 [functions.public-ctt-tracking]
 verify_jwt = false
+
+[functions.crm-api]
+verify_jwt = true

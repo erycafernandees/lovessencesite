@@ -1,5 +1,7 @@
 import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm';
 
+import { setupCrmWorkspace } from './crm-workspace.js?v=20261129';
+
 import { prepareGalleryPhoto } from './gallery-photo.js';
 import { setupReviews } from './reviews-workspace.js?v=20261123-photos-legacy';
 import { setupInvoicing, setupInvoiceTest } from './invoicing.js?v=20261128-download';
@@ -334,6 +336,22 @@ async function adminApi(action, body = {}) {
   return data;
 }
 
+async function crmApi(action, body = {}) {
+  const { data: { session } } = await supabase.auth.getSession();
+  if (!session) throw new Error('A sessão terminou.');
+  const response = await fetch(`${config.supabaseUrl}/functions/v1/crm-api`, {
+    method: 'POST', headers: { 'Content-Type': 'application/json', apikey: config.supabaseAnonKey, Authorization: `Bearer ${session.access_token}` },
+    body: JSON.stringify({ action, ...body })
+  });
+  const data = await response.json().catch(() => ({}));
+  if (!response.ok) throw new Error(data.message || 'Não foi possível carregar os dados do CRM.');
+  return data;
+}
+const crmWorkspace = setupCrmWorkspace({ call: crmApi,
+  openRecord: async (kind, id) => { await (kind === 'order' ? openOrder(id) : openProject(id)); },
+  navigate: view => document.querySelector(`.tabs button[data-view="${view}"]`)?.click()
+});
+
 async function invoiceApi(body) {
   const { data: { session } } = await supabase.auth.getSession();
   if (!session) throw new Error('A sessão terminou.');
@@ -402,6 +420,7 @@ async function ensureMfa() {
 }
 
 async function showApp() {
+  crmWorkspace.start();
   // Show the admin area immediately after MFA succeeds; profile lookup must not block it.
   authShell.hidden = true;
   loginCard.hidden = true;
@@ -597,7 +616,8 @@ passwordForm.addEventListener('submit', async event => {
   }
 });
 
-document.getElementById('logout-button').addEventListener('click', async () => { await supabase.auth.signOut(); location.reload(); });
+document.getElementById('logout-button').addEventListener('click', async () => {
+  crmWorkspace.stop(); await supabase.auth.signOut(); location.reload(); });
 document.getElementById('refresh-button').addEventListener('click', async () => {
   try { await syncCttTracking(); } catch(error) { console.warn('Sincronização CTT:', error.message); }
   await loadView();

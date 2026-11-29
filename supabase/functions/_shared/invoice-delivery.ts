@@ -74,10 +74,20 @@ export async function queueInvoice(kind: string, id: string, automatic = false, 
   const settings = await invoiceSettings(client);
   if ((!invoiceReadiness(settings).ready && !options.prepareOnly) || (automatic && !settings.auto_enabled)) return { queued: false, reason: 'configuration' };
   const source = await invoiceRecord(client, kind, id);
-  // Automatic billing applies to new, live site checkouts only. Historical and
-  // manually entered orders require the explicit CRM action, avoiding backfills.
-  if (automatic && (source.kind !== 'order' || source.record.payment_provider !== 'stripe'
-    || Date.parse(source.record.created_at) < Date.parse(settings.enabled_at))) return { queued: false, reason: 'manual_review' };
+  // Only payments confirmed after activation are automatic. Never backfill the
+  // historical ledger, even when a webhook is replayed or an old order is edited.
+  if (automatic) {
+    let confirmedAt = source.record.paid_at;
+    if (source.kind === 'project') {
+      const { data, error } = await client.from('audit_log').select('created_at')
+        .eq('entity_id', source.record.id).eq('action', 'project.payment.update')
+        .gte('created_at', settings.enabled_at).order('created_at', { ascending: false }).limit(1);
+      if (error) throw error;
+      confirmedAt = data?.[0]?.created_at;
+    }
+    if (!Number.isFinite(Date.parse(confirmedAt)) || Date.parse(confirmedAt) < Date.parse(settings.enabled_at))
+      return { queued: false, reason: 'manual_review' };
+  }
   const preview = invoicePreview(source.kind, source.record);
   if (!fullyPaid(source.kind, source.record, preview)) throw new ApiError(409, 'invoice_payment', 'Confirma primeiro o pagamento integral.');
   if (sendEmail) await checkRecipient(settings, preview);
@@ -159,10 +169,17 @@ export async function invoicePdfBytes(pdf: Response) {
 export async function createProviderInvoice(job: any, settings: any, call: any) {
   const p = job.preview;
   const findOrCreate = async (resource: string, value: string, searchIn: string, payload: any) => {
-    let found;
-    try { found = await call('/' + resource + '/find', { value, search_in: searchIn }); }
-    catch (e) { if (!/HTTP 404\b/.test(e.message)) throw e; }
-    return found?.id ? found : call('/' + resource, payload);
+    const searches = [{ value, search_in: searchIn }];
+    if (resource === 'customers' && payload.vat_number && payload.vat_number !== '999999990') {
+      searches.push({ value: payload.vat_number, search_in: 'Vat Number' });
+    }
+    for (const search of searches) {
+      try {
+        const found = await call('/' + resource + '/find', search);
+        if (found?.id) return found;
+      } catch (e) { if (!/HTTP 404\b/.test(e.message)) throw e; }
+    }
+    return call('/' + resource, payload);
   };
   const customerCode = 'LE-' + (await sha256(job.canonical_key)).slice(0, 26);
   const customer = await findOrCreate('customers', customerCode, 'Code', { code: customerCode,
@@ -242,7 +259,7 @@ export async function processInvoiceJob(id: string, client = serviceClient()) {
   if (await sha256(token.trim()) !== settings.production_token_sha256) throw new Error('Confirma a ligação à subscrição de produção.');
   const { error: expiredError } = await client.from('invoice_jobs').update({ status: 'review',
     last_error: 'O processamento anterior precisa de verificação.', lease_token: null, lease_until: null })
-    .eq('id', id).eq('status', 'processing').gte('attempts', 5).lt('lease_until', new Date().toISOString());
+    .eq('id', id).eq('status', 'processing').is('provider_id', null).gte('attempts', 1).lt('lease_until', new Date().toISOString());
   if (expiredError) throw expiredError;
   const { data: job, error } = await client.rpc('claim_invoice_job', { p_id: id });
   if (error) throw error;
@@ -251,6 +268,7 @@ export async function processInvoiceJob(id: string, client = serviceClient()) {
     const { data, error } = await client.from('invoice_jobs').update(patch).eq('id', job.id).eq('lease_token', job.lease_token).select('id').single();
     if (error || !data) throw error || new Error('Invoice lease expired.');
   };
+  let issuanceStarted = false;
   try {
     const source = await invoiceRecord(client, job.entity_kind, job.entity_id);
     const current = invoicePreview(source.kind, source.record);
@@ -259,6 +277,7 @@ export async function processInvoiceJob(id: string, client = serviceClient()) {
       throw new Error('A encomenda mudou desde a preparação. Confirma os dados antes de emitir ou enviar.');
     }
     if (!job.provider_id) {
+      issuanceStarted = true;
       const issued = await createProviderInvoice(job, settings, facturalusaClient(token));
       await save({ ...issued, status: 'issued', last_error: null });
       Object.assign(job, issued);
@@ -279,7 +298,9 @@ export async function processInvoiceJob(id: string, client = serviceClient()) {
     return { processed: true, number: job.document_number, sent: true };
   } catch (error) {
     const message = error instanceof Error ? error.message : 'A faturação precisa de verificação.';
-    await save({ status: job.attempts >= 5 ? 'review' : 'error', last_error: message,
+    // A timeout can happen after the provider issued a document. Hold ambiguous
+    // issuance for reconciliation instead of creating a second fiscal document.
+    await save({ status: (issuanceStarted && !job.provider_id) || job.attempts >= 5 ? 'review' : 'error', last_error: message,
       next_attempt_at: new Date(Date.now() + 15 * 60000).toISOString(), lease_until: null, lease_token: null });
     return { processed: false, reason: 'review', message };
   }
