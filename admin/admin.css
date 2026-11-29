@@ -359,14 +359,16 @@
 .admin-settings{position:relative}.admin-settings summary{display:flex;align-items:center;gap:.45rem;cursor:pointer;color:var(--deep);font-weight:600;list-style:none;padding:.55rem;border-radius:8px}.admin-settings summary::-webkit-details-marker{display:none}.admin-settings[open] summary{background:#f0e2ef}.admin-settings-menu{position:absolute;right:0;top:calc(100% + .5rem);z-index:40;width:min(280px,85vw);padding:.5rem;background:white;border:1px solid var(--line);border-radius:12px;box-shadow:0 12px 32px rgba(63,7,58,.12)}.admin-settings-menu button{display:block;width:100%;text-align:left;background:transparent;color:var(--ink);font-size:.85rem;padding:.8rem;border-radius:7px}.admin-settings-menu button:hover,.admin-settings-menu button:focus-visible{background:#f0e2ef}.tabs button[hidden]{display:none!important}@media(max-width:600px){.admin-settings summary span{display:inline}.admin-settings summary{padding:.5rem}}
 
 /* Global tools keep the existing lilac palette and work on narrow screens. */
-.admin-header>.crm-search{display:block;position:relative;flex:1;max-width:560px;min-width:180px}
-.crm-search-label{font-size:.875rem;margin:0 0 .35rem}
-.crm-search input{font-size:.875rem;padding:.65rem .85rem}
+.filters>.crm-search{position:relative;flex:0 1 340px;width:min(380px,100%);min-width:0}
+.filters .crm-search-label{font-size:inherit;margin:0;width:100%;display:block}
+.crm-search input:focus{outline:2px solid var(--rose);outline-offset:1px}
 .crm-notifications{position:relative}
 .crm-bell{position:relative;display:flex;align-items:center;justify-content:center;padding:.6rem;min-width:42px;min-height:42px}
 #crm-notifications-count{position:absolute;top:-6px;right:-6px;background:var(--deep);color:white;border:2px solid white;border-radius:20px;padding:2px 5px;font-size:.75rem;line-height:1.2;min-width:21px}
 .crm-popover{position:absolute;z-index:80;top:calc(100% + .6rem);right:0;width:min(450px,calc(100vw - 24px));max-height:65vh;overflow:auto;background:white;border:1px solid var(--line);border-radius:14px;box-shadow:0 14px 45px #3f073a25;color:var(--ink);text-align:left}
-.crm-search .crm-popover{width:100%;min-width:280px}
+.crm-search .crm-popover{width:100%;min-width:280px;left:0;right:auto}
+.filters .crm-search .crm-popover span{padding:0;font-size:inherit;color:inherit}
+@media(max-width:600px){.filters>.crm-search{flex:auto;width:100%}}
 .crm-notifications-top{display:flex;align-items:center;justify-content:space-between;gap:.5rem;padding:1rem;border-bottom:1px solid var(--line);font-size:1rem}
 .crm-result{display:flex;flex-direction:column;gap:.3rem;width:100%;padding:.9rem 1rem;text-align:left;color:var(--ink);background:#fff;border-radius:0;overflow-wrap:anywhere;font-size:.875rem;line-height:1.45}
 .crm-result:hover,.crm-result:focus-visible{background:#f8f0f7}
@@ -380,7 +382,6 @@
 .orders-toolbar-actions{display:flex;align-items:center;gap:.75rem}
 @media(max-width:760px){
   .admin-header{flex-wrap:wrap;gap:.8rem}
-  .admin-header>.crm-search{order:3;flex-basis:100%;max-width:none}
   .admin-header>.admin-account-actions{margin-left:auto;gap:.5rem;flex-direction:row;flex-wrap:wrap;justify-content:flex-end;max-width:64%}
   .admin-account-actions #admin-email{flex-basis:100%;text-align:right}
   .crm-notifications .crm-popover{position:fixed;top:90px;left:12px;right:12px;width:auto;max-height:70dvh}
