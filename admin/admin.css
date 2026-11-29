@@ -381,7 +381,9 @@
 @media(max-width:760px){
   .admin-header{flex-wrap:wrap;gap:.8rem}
   .admin-header>.crm-search{order:3;flex-basis:100%;max-width:none}
-  .admin-header>.admin-account-actions{margin-left:auto;gap:.6rem}
+  .admin-header>.admin-account-actions{margin-left:auto;gap:.5rem;flex-direction:row;flex-wrap:wrap;justify-content:flex-end;max-width:64%}
+  .admin-account-actions #admin-email{flex-basis:100%;text-align:right}
+  .crm-notifications .crm-popover{position:fixed;top:90px;left:12px;right:12px;width:auto;max-height:70dvh}
   #admin-orders-workspace>.toolbar{display:flex;flex-direction:column;align-items:center;text-align:center;gap:1rem}
   #admin-orders-workspace>.toolbar>div:first-child{width:100%}
   #admin-orders-workspace .orders-toolbar-actions{justify-content:center;flex-direction:row;flex-wrap:wrap;width:100%}
