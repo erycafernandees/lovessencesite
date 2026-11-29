@@ -360,7 +360,8 @@
 
 /* Global tools keep the existing lilac palette and work on narrow screens. */
 .filters>.crm-search{position:relative;flex:0 1 340px;width:min(380px,100%);min-width:0}
-.filters .crm-search-label{font-size:inherit;margin:0;width:100%;display:block}
+.filters .crm-search-label{font-size:.75rem;margin:0;width:100%;display:block}
+.filters .crm-search input{font-size:.75rem;font-weight:600;line-height:normal}
 .crm-search input:focus{outline:2px solid var(--rose);outline-offset:1px}
 .crm-notifications{position:relative}
 .crm-bell{position:relative;display:flex;align-items:center;justify-content:center;padding:.6rem;min-width:42px;min-height:42px}
