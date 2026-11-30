@@ -30,13 +30,7 @@
  var day=Number(p.year)*10000+Number(p.month)*100+Number(p.day);
  document.documentElement.classList.toggle('christmas-season-on',day>=20261101&&day<=20261226);
 })()</script>
-<style>
-#happy-giftlist-partner{display:none!important}
-html.happy-giftlist-active #happy-giftlist-partner{display:block!important;margin:0 auto!important;padding:1.15rem 5vw!important;box-sizing:border-box;width:calc(100% - 10vw)}
-html.happy-giftlist-active #page-shop .shop-grid{padding-bottom:.5rem!important}
-html.happy-giftlist-active #page-shop #natal26-related{margin-bottom:1.25rem!important}
-html.happy-giftlist-active #page-shop #shop-personal-order-cta{padding-top:2rem!important}
-</style>
+
 <script>
 (function(){
  function sync(){
@@ -6301,7 +6295,14 @@ body.natal26-shop #page-shop .shop-products-grid .natal26-price-hidden {display:
   .bf-hero-copy h2 { font-size: clamp(2.55rem,10vw,3.65rem); }
   .bf-hero-copy strong { font-size: 2.6rem; margin: 3px 0 12px; }
 }
-</style></head>
+</style><style>
+#happy-giftlist-partner{display:none!important}
+html.happy-giftlist-active body.natal26-shop #page-shop #natal26-related{margin-bottom:0!important;padding-bottom:0!important}
+html.happy-giftlist-active body.natal26-shop #page-shop .shop-grid{padding-bottom:0!important;margin-bottom:0!important}
+html.happy-giftlist-active #page-shop #happy-giftlist-partner{display:block!important;margin:24px auto 0!important;padding:18px 0 0!important;box-sizing:border-box;width:calc(100% - 10vw)}
+html.happy-giftlist-active #page-shop #shop-personal-order-cta{padding-top:32px!important;margin-top:0!important}
+</style>
+</head>
 <body>
 
 <style>
@@ -10453,16 +10454,16 @@ body.natal26-shop #page-shop .shop-products-grid .natal26-price-hidden {display:
         </div>
       </div>
     </div>
+  <section id="happy-giftlist-partner" aria-label="Parceria Happy Giftlist" style="margin:2rem auto;padding:2rem 5vw;text-align:center;border-top:1px solid rgba(180,104,171,.18);max-width:790px;color:var(--warm-gray);font-family:var(--sans);">
+    <h3 style="font-size:1.25rem;color:var(--deep-rose);margin:0 0 .75rem">Um Natal ainda mais especial</h3>
+    <p style="font-size:.9rem;line-height:1.75;margin:0">Em parceria com a Happy Giftlist, cria a tua <a href="https://happygiftlist.com/pt/lista-de-desejos-de-natal/criar" target="_blank" rel="noopener noreferrer" style="color:var(--deep-rose);text-decoration:underline">lista de Natal</a> ou organiza um <a href="https://happygiftlist.com/pt/amigo-secreto/criar" target="_blank" rel="noopener noreferrer" style="color:var(--deep-rose);text-decoration:underline">amigo secreto online</a> e torna a troca de presentes ainda mais especial.</p>
+  </section>
   </section>
 
   <section class="commercial-seo-content" id="commercial-seo-content" hidden aria-label="Informação para escolher e encomendar">
     <div class="commercial-seo-inner" id="commercial-seo-inner"></div>
   </section>
 
-  <section id="happy-giftlist-partner" aria-label="Parceria Happy Giftlist" style="margin:2rem auto;padding:2rem 5vw;text-align:center;border-top:1px solid rgba(180,104,171,.18);max-width:790px;color:var(--warm-gray);font-family:var(--sans);">
-    <h3 style="font-size:1.25rem;color:var(--deep-rose);margin:0 0 .75rem">Um Natal ainda mais especial</h3>
-    <p style="font-size:.9rem;line-height:1.75;margin:0">Em parceria com a Happy Giftlist, cria a tua <a href="https://happygiftlist.com/pt/lista-de-desejos-de-natal/criar" target="_blank" rel="noopener noreferrer" style="color:var(--deep-rose);text-decoration:underline">lista de Natal</a> ou organiza um <a href="https://happygiftlist.com/pt/amigo-secreto/criar" target="_blank" rel="noopener noreferrer" style="color:var(--deep-rose);text-decoration:underline">amigo secreto online</a> e torna a troca de presentes ainda mais especial.</p>
-  </section>
   <!-- Personalização: bloco centrado na coleção Natal e restantes categorias -->
   <section id="shop-personal-order-cta" class="bg-white px-[5vw] py-16 md:px-[8vw]" aria-label="Encomendas personalizadas" style="text-align:center; box-sizing:border-box; width:100%;">
     <div style="width:100%; max-width:760px; margin:0 auto; display:flex; flex-direction:column; align-items:center; justify-content:center; text-align:center;">
@@ -18622,6 +18623,8 @@ renderCart();
    related.innerHTML='<h3>Também te pode interessar</h3><div class="shop-products-grid" id="natal26-related-grid"></div>'+
      '<div class="natal26-related-more"><a href="/loja/" class="natal26-store-text-link">Ver toda a Loja</a></div>';
    grid.insertAdjacentElement("afterend",related);
+   var partnership=document.getElementById("happy-giftlist-partner");
+   if(partnership)grid.parentNode.appendChild(partnership);
    var recommendations=related.querySelector("#natal26-related-grid");
    var sourceCards=Array.from(grid.querySelectorAll(".product-card"));
    recommendedIds.forEach(function(id){
