@@ -16,7 +16,6 @@
     anchor.before(field);
   }
   function installNifFields() {
-    addNifField(document.querySelector('.cart-order-total'), 'cart-nif');
     addNifField(document.getElementById('quote-approval')?.parentElement, 'quote-nif');
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', installNifFields);
@@ -188,7 +187,7 @@
           personalization: item.personalization || {}, addonCodes: item.addonCodes || [], attachments: descriptors
         });
       }
-      var prepared = await api('checkout-prepare', { body: { items: items, customerNif: document.getElementById('cart-nif')?.value, shippingDestination: window.shippingDestination, turnstileToken: window.LoveTurnstileToken || null } });
+      var prepared = await api('checkout-prepare', { body: { items: items, shippingDestination: window.shippingDestination, turnstileToken: window.LoveTurnstileToken || null } });
       for (var fileIndex = 0; fileIndex < flatFiles.length; fileIndex += 1) {
         await uploadSigned(flatFiles[fileIndex], prepared.uploads[fileIndex]);
         await api('attachment-confirm', { body: { attachmentId: prepared.uploads[fileIndex].attachmentId, ownerToken: prepared.orderToken } });
