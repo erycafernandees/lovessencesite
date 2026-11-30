@@ -112,3 +112,26 @@ test('unconfirmed or mismatched PaymentIntent is rejected', async () => {
     assert.equal(f.rpcCalls.length, 0);
   }
 });
+
+test('10 percent coupon discounts articles and keeps 590-cent shipping intact',async()=>{
+  const f=await fixture({session:{metadata:{order_id:'order',shipping_pricing:'separate'},amount_subtotal:1900,amount_total:2300,total_details:{amount_discount:190,amount_tax:0,amount_shipping:590}}});
+  assert.equal(f.response.status,200);assert.equal(f.rpcCalls.length,1);
+  assert.equal(f.rpcCalls[0].args.p_payment.checkout_base_amount,2490);
+  assert.equal(f.rpcCalls[0].args.p_session.total_details.amount_shipping,590);
+});
+test('separate shipping rejects missing, discounted and excessive delivery charges',async()=>{
+  for(const shipping of [0,531,600,-1]){
+    const f=await fixture({session:{metadata:{order_id:'order',shipping_pricing:'separate'},amount_subtotal:1900,amount_total:1710+shipping,total_details:{amount_discount:190,amount_tax:0,amount_shipping:shipping}}});
+    assert.equal(f.response.status,409);assert.equal(f.rpcCalls.length,0);
+  }
+});
+test('a 100 percent article coupon still requires paying shipping',async()=>{
+  const f=await fixture({session:{metadata:{order_id:'order',shipping_pricing:'separate'},amount_subtotal:1900,amount_total:590,total_details:{amount_discount:1900,amount_tax:0,amount_shipping:590}}});
+  assert.equal(f.response.status,200);assert.equal(f.rpcCalls.length,1);
+});
+test('separate shipping supports retries after coupon was recorded in order totals',async()=>{
+  for(const payment_status of ['paid','partially_refunded','refunded']){
+    const f=await fixture({before:{payment_status,total_amount:2300,discount_amount:290},session:{metadata:{order_id:'order',shipping_pricing:'separate'},amount_subtotal:1900,amount_total:2300,total_details:{amount_discount:190,amount_tax:0,amount_shipping:590}}});
+    assert.equal(f.response.status,200);
+  }
+});

@@ -59,15 +59,17 @@ Deno.serve(async (req) => {
         },
       };
     });
-    if (order.shipping_amount > 0) {
-      lineItems.push({ quantity: 1, price_data: { currency: order.currency, unit_amount: order.shipping_amount, product_data: { name: "Envio Expresso — Portugal Continental", metadata: { product_code: "shipping", variant_code: "mainland", order_item_id: "shipping" } } } });
-    }
+    // Shipping is a separate charge, so promotion codes only discount articles.
 
     if (testCode) lineItems.splice(0, lineItems.length, { quantity: 1, price_data: { currency: "eur", unit_amount: 100, product_data: { name: "Encomenda Love Essences — pagamento de teste", metadata: { product_code: "test", variant_code: "test", order_item_id: "test" } } } });
     const siteUrl = checkoutSiteUrl(req);
     const session = await stripeClient().checkout.sessions.create({
       mode: "payment",
       line_items: lineItems,
+      ...(!testCode && order.shipping_amount > 0 ? { shipping_options: [{ shipping_rate_data: {
+        type: "fixed_amount" as const, fixed_amount: { amount: order.shipping_amount, currency: order.currency },
+        display_name: "Envio Expresso — Portugal Continental",
+      } }] } : {}),
       success_url: `${siteUrl}/encomenda/confirmacao/?session_id={CHECKOUT_SESSION_ID}`,
       cancel_url: `${siteUrl}/checkout/?cancelled=1`,
       allow_promotion_codes: !testCode && !campaign,
@@ -77,10 +79,10 @@ Deno.serve(async (req) => {
       phone_number_collection: { enabled: true },
       customer_creation: "always",
       locale: "pt",
-      metadata: { order_id: order.id, order_number: order.order_number, source: order.source, ...(testCode ? { promo_code: "TESTELOVE1" } : {}) },
+      metadata: { order_id: order.id, order_number: order.order_number, source: order.source, ...(!testCode ? { shipping_pricing: "separate" } : {}), ...(testCode ? { promo_code: "TESTELOVE1" } : {}) },
       payment_intent_data: { metadata: { order_id: order.id, order_number: order.order_number } },
       submit_type: "pay",
-    }, { idempotencyKey: `checkout-session-${order.id}` });
+    }, { idempotencyKey: `checkout-session-${order.id}-shipping-v2` });
 
     if (session.metadata?.order_id !== order.id) throw new ApiError(409, "checkout_mismatch", "Não foi possível confirmar a ligação de pagamento.");
     const { error: attachError } = await client.rpc("attach_stripe_checkout", { p_order_id: order.id, p_session_id: session.id });

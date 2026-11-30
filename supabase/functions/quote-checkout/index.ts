@@ -49,20 +49,21 @@ Deno.serve(async (req) => {
         },
       };
     });
-    if (quote.shipping_amount > 0) {
-      lineItems.push({ quantity: 1, price_data: { currency: quote.currency, unit_amount: quote.shipping_amount, product_data: { name: "Envio" } } });
-    }
+    // Keep the quoted delivery charge outside coupon-eligible article prices.
     const session = await stripeClient().checkout.sessions.create({
       mode: "payment", line_items: lineItems,
+      ...(quote.shipping_amount > 0 ? { shipping_options: [{ shipping_rate_data: {
+        type: "fixed_amount" as const, fixed_amount: { amount: quote.shipping_amount, currency: quote.currency }, display_name: "Envio",
+      } }] } : {}),
       success_url: `${siteUrl}/encomenda/confirmacao/?session_id={CHECKOUT_SESSION_ID}`,
       cancel_url: `${siteUrl}/projeto/orcamento/?quote=${quote.id}&token=${encodeURIComponent(String(body.quoteToken))}&cancelled=1`,
       allow_promotion_codes: true,
       ...(project.customer_email ? { customer_email: project.customer_email } : {}),
       billing_address_collection: "auto", shipping_address_collection: { allowed_countries: ["PT"] },
       phone_number_collection: { enabled: true }, locale: "pt",
-      metadata: { order_id: order.id, order_number: order.order_number, source: "custom_quote", quote_id: quote.id, project_request_id: project.id },
+      metadata: { order_id: order.id, order_number: order.order_number, source: "custom_quote", shipping_pricing: "separate", quote_id: quote.id, project_request_id: project.id },
       payment_intent_data: { metadata: { order_id: order.id, order_number: order.order_number, quote_id: quote.id } },
-    }, { idempotencyKey: `quote-checkout-${quote.id}` });
+    }, { idempotencyKey: `quote-checkout-${quote.id}-shipping-v2` });
     if (session.metadata?.order_id !== order.id) throw new ApiError(409, "checkout_mismatch", "Não foi possível confirmar a ligação de pagamento.");
     const { error: attachError } = await client.rpc("attach_stripe_checkout", { p_order_id: order.id, p_session_id: session.id });
     if (attachError) throw attachError;

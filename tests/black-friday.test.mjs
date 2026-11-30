@@ -40,7 +40,8 @@ test('Stripe receives a discount on the eligible line only and rejects expired d
     const response=await handler(post({orderId:'order',orderToken:'owner'}));
     assert.equal(response.status,status);
     if(status===200){
-      assert.deepEqual(Array.from(payload.line_items,l=>l.price_data.unit_amount),[842,410,590]);
+      assert.deepEqual(Array.from(payload.line_items,l=>l.price_data.unit_amount),[842,410]);
+      assert.equal(payload.shipping_options[0].shipping_rate_data.fixed_amount.amount,590);
       assert.equal(payload.allow_promotion_codes,false);
     }else assert.equal(payload,undefined);
   }

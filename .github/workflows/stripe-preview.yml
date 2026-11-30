@@ -54,3 +54,42 @@ jobs:
           name: love-essences-stripe-preview
           path: _site/
           retention-days: 7
+
+  validate-shipping-database:
+    name: Verificar descontos e portes na base de dados
+    runs-on: ubuntu-latest
+    timeout-minutes: 6
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_PASSWORD: isolated-ci-only
+          POSTGRES_DB: postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      PGHOST: 127.0.0.1
+      PGPORT: 5432
+      PGUSER: postgres
+      PGDATABASE: postgres
+      PGPASSWORD: isolated-ci-only
+    steps:
+      - name: Obter código
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Preparar base de dados isolada
+        run: |
+          psql -v ON_ERROR_STOP=1 -f tests/postgres-bootstrap.sql
+          psql -v ON_ERROR_STOP=1 -f supabase/migrations/202608210001_commerce.sql
+          psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261125184000_stripe_finalization.sql
+          psql -v ON_ERROR_STOP=1 -f supabase/sql/checkout_shipping.sql
+      - name: Testar pagamentos anteriores e portes separados
+        run: |
+          psql -v ON_ERROR_STOP=1 -f tests/stripe-finalization.sql
+          psql -v ON_ERROR_STOP=1 -f tests/checkout-shipping.sql

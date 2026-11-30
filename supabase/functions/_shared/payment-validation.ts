@@ -16,12 +16,18 @@ export function validatePaidCheckout(session: Checkout, order: Record<string, an
   if (!Number.isSafeInteger(session.amount_total) || session.amount_total! < 0 || !Number.isSafeInteger(session.amount_subtotal)) fail();
   const discount = session.total_details?.amount_discount;
   if (!Number.isSafeInteger(discount) || discount! < 0 || discount! > session.amount_subtotal!) fail();
-  // Shipping is already included as a line item; tax is not enabled by this app.
-  if (session.total_details?.amount_tax !== 0 || (session.total_details?.amount_shipping ?? 0) !== 0) fail();
+  // New checkouts charge shipping separately. Old sessions retain their original
+  // layout so delayed payments and webhook retries remain valid.
+  const shipping = session.total_details?.amount_shipping ?? 0;
+  if (!Number.isSafeInteger(shipping) || shipping < 0 || session.total_details?.amount_tax !== 0) fail();
+  if (session.metadata?.shipping_pricing === "separate") {
+    if (shipping !== Number(order.shipping_amount)) fail();
+  } else if (shipping !== 0) fail();
+  const baseWithShipping = session.amount_subtotal! + shipping;
   const expectedBase = Number(order.subtotal_amount) - Number(order.discount_amount) + Number(order.shipping_amount);
   const terminal = ["paid", "partially_refunded", "refunded"].includes(order.payment_status);
-  if (!terminal && session.amount_subtotal !== expectedBase) fail();
-  if (session.amount_total !== session.amount_subtotal! - discount!) fail();
-  if (terminal && (session.amount_total !== order.total_amount || session.amount_subtotal !== Number(order.subtotal_amount) + Number(order.shipping_amount) - Number(order.discount_amount) + discount!)) fail();
+  if (!terminal && baseWithShipping !== expectedBase) fail();
+  if (session.amount_total !== session.amount_subtotal! - discount! + shipping) fail();
+  if (terminal && (session.amount_total !== order.total_amount || baseWithShipping !== Number(order.subtotal_amount) + Number(order.shipping_amount) - Number(order.discount_amount) + discount!)) fail();
   if (session.payment_status !== "paid" && !(session.payment_status === "no_payment_required" && session.amount_total === 0)) fail();
 }
