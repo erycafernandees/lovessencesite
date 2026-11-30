@@ -30,7 +30,13 @@
  var day=Number(p.year)*10000+Number(p.month)*100+Number(p.day);
  document.documentElement.classList.toggle('christmas-season-on',day>=20261101&&day<=20261226);
 })()</script>
-<style>#happy-giftlist-partner{display:none!important}html.happy-giftlist-active #happy-giftlist-partner{display:block!important}</style>
+<style>
+#happy-giftlist-partner{display:none!important}
+html.happy-giftlist-active #happy-giftlist-partner{display:block!important;margin:0 auto!important;padding:1.15rem 5vw!important;box-sizing:border-box;width:calc(100% - 10vw)}
+html.happy-giftlist-active #page-shop .shop-grid{padding-bottom:.5rem!important}
+html.happy-giftlist-active #page-shop #natal26-related{margin-bottom:1.25rem!important}
+html.happy-giftlist-active #page-shop #shop-personal-order-cta{padding-top:2rem!important}
+</style>
 <script>
 (function(){
  function sync(){
