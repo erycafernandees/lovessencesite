@@ -541,7 +541,9 @@ document.getElementById('manual-form').addEventListener('submit', async event =>
   try {
     const photos = [...(form.querySelector('[name=referencePhotos]').files || [])];
     if (photos.length > 10 || photos.some(file => !['image/jpeg','image/png'].includes(file.type) || file.size > 10485760)) throw new Error('Escolhe até 10 fotografias JPG/PNG, com um máximo de 10 MB cada.');
+    const orderView = currentView === 'projects' && !values.has('isTest') ? 'projects' : 'orders';
     const created = await adminApi('create-manual-order', {
+      orderCategory: orderView === 'projects' ? 'personalized' : 'direct',
       channel: values.get('channel'), customerName: values.get('customerName'),
       customerNif: values.get('customerNif'), customerEmail: values.get('customerEmail'), customerPhone: values.get('customerPhone'),
       items: manualItemsFrom(form),
@@ -560,8 +562,8 @@ document.getElementById('manual-form').addEventListener('submit', async event =>
     while(lines.children.length>1)lines.lastElementChild.remove();
     updateManualSum(form);
     manualModal.hidden = true;
-    currentView = 'orders';
-    document.querySelectorAll('.tabs button').forEach(b => b.classList.toggle('active', b.dataset.view === 'orders'));
+    currentView = orderView;
+    document.querySelectorAll('.tabs button').forEach(b => b.classList.toggle('active', b.dataset.view === orderView));
     testFilter = 'real'; document.getElementById('admin-tests').value = 'real';
     channelFilter = ''; document.getElementById('admin-channel').value = '';
     statusFilter = '';
