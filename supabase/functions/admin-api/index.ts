@@ -695,7 +695,7 @@ Deno.serve(async (req) => {
       const now = new Date().toISOString();
       const token = randomToken();
       const { data: order, error: orderError } = await client.from("orders").insert({
-        source: "catalog",
+        source: body.orderCategory === "personalized" ? "custom_quote" : "catalog",
         order_status: paid ? "confirmed" : "draft",
         payment_status: paid ? "paid" : "unpaid",
         payment_provider: "manual",
