@@ -394,3 +394,35 @@
   #view-eyebrow,#view-title{text-align:center}
   .crm-search .crm-popover{min-width:0}
 }
+
+/* Discount codes share the CRM typography, colours and mobile table layout. */
+.promotions-workspace {font-size:1rem}
+.promotions-workspace .toolbar {align-items:center;justify-content:space-between}
+.promotion-toolbar-actions,.promotion-actions {display:flex;align-items:center;gap:.6rem;flex-wrap:wrap}
+.promotions-workspace table {width:100%}
+.promotions-workspace th {font-size:.875rem}
+.promotions-workspace td,.promotions-workspace button,.promotions-workspace .badge {font-size:.875rem}
+.promotions-workspace td small {display:block;margin-top:.35rem;color:var(--muted);font-size:.875rem}
+.promotions-workspace tbody tr {cursor:default}
+.promotions-workspace .promotions-empty {padding:2.5rem 1rem;text-align:center;font-size:1rem;color:var(--muted)}
+#promotions-feedback:empty {display:none}
+#promotion-form {display:grid;grid-template-columns:1fr 1fr;gap:.5rem 1rem;margin-top:1.2rem;font-size:.875rem}
+#promotion-form input,#promotion-form select {font-size:1rem}
+#promotion-form small {font-size:.875rem;color:var(--muted)}
+#promotion-form .check-label,#promotion-feedback,#promotion-form button[type=submit] {grid-column:1/-1}
+#promotion-form .check-label {display:flex;align-items:center;gap:.6rem}
+#promotion-form .check-label input {width:auto;margin:0}
+#promotion-feedback {color:var(--deep);margin:.2rem 0}
+@media(max-width:650px){
+  #promotion-form {grid-template-columns:1fr}
+  .promotion-toolbar-actions {justify-content:center;width:100%}
+  .promotions-workspace thead {display:none}
+  .promotions-workspace table,.promotions-workspace tbody {display:block}
+  .promotions-workspace tr {display:block;padding:.8rem;border-bottom:1px solid var(--line)}
+  .promotions-workspace td {display:grid;grid-template-columns:100px minmax(0,1fr);gap:.5rem;border:0;padding:.55rem;overflow-wrap:anywhere}
+  .promotions-workspace td::before {content:attr(data-label);font-weight:600;color:var(--muted)}
+  .promotions-workspace td small {grid-column:2;margin:0}
+  .promotions-workspace td.promotion-actions {display:flex;justify-content:flex-end}
+  .promotions-workspace td.promotion-actions::before {margin-right:auto}
+  .promotions-workspace td.promotions-empty {display:block}
+}
