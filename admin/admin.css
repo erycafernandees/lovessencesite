@@ -390,6 +390,7 @@
   #admin-orders-workspace>.toolbar>div:first-child{width:100%}
   #admin-orders-workspace .orders-toolbar-actions{justify-content:center;flex-direction:row;flex-wrap:wrap;width:100%}
   .orders-toolbar-actions button{flex:0 1 auto;width:auto}
+  #admin-orders-workspace .orders-toolbar-actions #new-order-button,#admin-orders-workspace .orders-toolbar-actions #refresh-button{margin-left:0;margin-right:0}
   #view-eyebrow,#view-title{text-align:center}
   .crm-search .crm-popover{min-width:0}
 }
