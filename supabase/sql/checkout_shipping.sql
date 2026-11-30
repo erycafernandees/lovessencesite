@@ -41,8 +41,8 @@ begin
   coupon := (p_session->'total_details'->>'amount_discount')::integer;
   shipping := coalesce((p_session->'total_details'->>'amount_shipping')::integer, 0);
   if shipping < 0 or
-    case when p_session->'metadata'->>'shipping_pricing' = 'separate'
-      then shipping <> o.shipping_amount else shipping <> 0 end then
+    (case when p_session->'metadata'->>'shipping_pricing' = 'separate'
+      then shipping <> o.shipping_amount else shipping <> 0 end) then
     raise exception 'Stripe shipping does not match the order';
   end if;
   if total < 0 or coupon < 0 or coupon > base or total <> base - coupon + shipping
