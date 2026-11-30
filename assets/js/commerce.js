@@ -16,7 +16,7 @@
     anchor.before(field);
   }
   function installNifFields() {
-    addNifField(document.getElementById('le-promo-code')?.parentElement, 'cart-nif');
+    addNifField(document.querySelector('.cart-order-total'), 'cart-nif');
     addNifField(document.getElementById('quote-approval')?.parentElement, 'quote-nif');
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', installNifFields);
@@ -193,9 +193,7 @@
         await uploadSigned(flatFiles[fileIndex], prepared.uploads[fileIndex]);
         await api('attachment-confirm', { body: { attachmentId: prepared.uploads[fileIndex].attachmentId, ownerToken: prepared.orderToken } });
       }
-      var promoField = document.getElementById('le-promo-code');
-      var promoCode = promoField ? String(promoField.value || '').trim().toUpperCase() : '';
-      var session = await api('checkout-session', { body: { orderId: prepared.orderId, orderToken: prepared.orderToken, promoCode: promoCode } });
+      var session = await api('checkout-session', { body: { orderId: prepared.orderId, orderToken: prepared.orderToken } });
       localStorage.setItem('le_pending_checkout', JSON.stringify({ orderNumber: prepared.orderNumber, cartSignature: typeof window.getCartSignature === 'function' ? window.getCartSignature() : '' }));
       window.location.assign(session.checkoutUrl);
     } catch (error) {
