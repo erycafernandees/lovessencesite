@@ -13,7 +13,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com"/>
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin/>
   <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@400&family=Quicksand:wght@400;500;600&display=swap" rel="stylesheet"/>
-  <link rel="stylesheet" href="/admin/admin.css?v=20261129-crm6"/>
+  <link rel="stylesheet" href="/admin/admin.css?v=20261130-codes1"/>
 </head>
 <body>
   <main class="auth-shell" id="auth-shell">
@@ -54,6 +54,7 @@
       <button data-view="projects">Personalizadas</button>
       <button data-view="totals">Finanças</button>
       <button data-view="reviews">Avaliações</button>
+      <button data-view="promotions">Códigos de desconto</button>
       <button data-view="gallery">Conteúdos</button>
       <button data-view="checkout-errors" hidden>Falhas no checkout</button>
     </nav>
@@ -88,6 +89,19 @@
         <small>São eliminados apenas rascunhos sem pagamentos, sessões de checkout ou códigos associados. As restantes encomendas ficam protegidas.</small>
       </div>
       </details>
+    </section>
+    <section class="workspace promotions-workspace" id="admin-promotions-workspace" hidden>
+      <div class="toolbar">
+        <div><p class="eyebrow">Loja</p><h1>Códigos de desconto</h1></div>
+        <div class="promotion-toolbar-actions"><button type="button" id="promotion-new" hidden>+ Novo código</button><button type="button" id="promotions-refresh" class="secondary">Atualizar</button></div>
+      </div>
+      <p>Cria códigos para as clientes usarem no campo de código promocional, no pagamento da loja.</p>
+      <div class="filters"><label>Pesquisar<input id="promotions-search" type="search" placeholder="Código ou nome…" autocomplete="off"></label><span id="promotions-count" aria-live="polite"></span></div>
+      <p id="promotions-feedback" role="status" aria-live="polite"></p>
+      <div class="table-card"><div class="table-scroll"><table>
+        <thead><tr><th>Código</th><th>Desconto</th><th>Validade</th><th>Utilizações</th><th>Estado</th><th>Ações</th></tr></thead>
+        <tbody id="promotions-body"></tbody>
+      </table></div></div>
     </section>
     <section class="workspace reviews-workspace" id="admin-reviews-workspace" hidden>
       <div class="toolbar">
@@ -150,6 +164,24 @@
     <div id="drawer-content"></div>
   </aside>
 
+  <div id="promotion-modal" class="manual-modal" hidden>
+    <section class="manual-panel" role="dialog" aria-modal="true" aria-labelledby="promotion-title">
+      <div class="manual-top"><h2 id="promotion-title">Novo código de desconto</h2><button id="promotion-close" type="button" class="secondary">Fechar</button></div>
+      <form id="promotion-form">
+        <label>Código<input name="code" placeholder="Ex.: NATAL10" pattern="[A-Za-z0-9-]{3,40}" minlength="3" maxlength="40" autocomplete="off" required></label>
+        <label>Nome interno (opcional)<input name="name" maxlength="100" placeholder="Ex.: Oferta de Natal"></label>
+        <label>Tipo de desconto<select name="kind"><option value="percentage">Percentagem (%)</option><option value="fixed">Valor fixo (€)</option></select></label>
+        <label><span id="promotion-amount-label">Desconto (%)</span><input name="amount" type="number" min="1" max="100" step="1" required></label>
+        <label>Válido até (opcional)<input name="endsAt" type="datetime-local"><small>Data e hora locais. Deixa vazio para não expirar.</small></label>
+        <label>Limite total de utilizações (opcional)<input name="maxRedemptions" type="number" min="1" max="1000000" step="1" placeholder="Sem limite"></label>
+        <label>Compra mínima (€) (opcional)<input name="minimumAmount" type="number" min="0" max="100000" step="0.01" placeholder="Sem mínimo"></label>
+        <label class="check-label"><input name="active" type="checkbox" checked> Ativar já o código</label>
+        <p id="promotion-feedback" role="status" aria-live="polite"></p>
+        <button type="submit">Criar código</button>
+      </form>
+    </section>
+  </div>
+
   <div id="password-modal" class="manual-modal" hidden>
     <section class="manual-panel password-panel" role="dialog" aria-modal="true" aria-labelledby="password-title">
       <div class="manual-top"><h2 id="password-title">Alterar palavra-passe</h2><button id="password-close" type="button" class="secondary">Fechar</button></div>
@@ -192,7 +224,7 @@
     </section>
   </div>
   <script src="/assets/js/commerce-config.js"></script>
-  <script type="module" src="/admin/admin.js?v=20261129-crm3"></script>
+  <script type="module" src="/admin/admin.js?v=20261130-codes1"></script>
 <script>
 document.addEventListener('click',function(e){
   const settings=document.getElementById('admin-settings');

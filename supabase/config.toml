@@ -78,3 +78,6 @@ verify_jwt = false
 
 [functions.crm-api]
 verify_jwt = true
+
+[functions.promotions-api]
+verify_jwt = true

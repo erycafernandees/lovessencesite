@@ -3,6 +3,7 @@ import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js
 import { setupCrmWorkspace } from './crm-workspace.js?v=20261129';
 
 import { prepareGalleryPhoto } from './gallery-photo.js';
+import { setupPromotions } from './promotions-workspace.js?v=20261130-codes1';
 import { setupReviews } from './reviews-workspace.js?v=20261123-photos-legacy';
 import { setupInvoicing, setupInvoiceTest } from './invoicing.js?v=20261128-download';
 
@@ -745,7 +746,9 @@ document.querySelectorAll('.tabs button[data-view]').forEach(button => button.ad
   const isGallery = currentView === 'gallery';
   const isCheckoutErrors = currentView === 'checkout-errors';
   const isReviews = currentView === 'reviews';
-  document.getElementById('admin-orders-workspace').hidden = isTotals || isGallery || isCheckoutErrors || isReviews;
+  const isPromotions = currentView === 'promotions';
+  document.getElementById('admin-promotions-workspace').hidden = !isPromotions;
+  document.getElementById('admin-orders-workspace').hidden = isTotals || isGallery || isCheckoutErrors || isReviews || isPromotions;
   document.getElementById('admin-gallery-workspace').hidden = !isGallery;
   document.getElementById('admin-checkout-errors-workspace').hidden = !isCheckoutErrors;
   document.getElementById('admin-reviews-workspace').hidden = !isReviews;
@@ -753,6 +756,7 @@ document.querySelectorAll('.tabs button[data-view]').forEach(button => button.ad
   if (isGallery) { loadProductGalleryAdmin(); return; }
   if (isCheckoutErrors) { loadCheckoutErrors(); return; }
   if (isReviews) { reviewsWorkspace.load(); return; }
+  if (isPromotions) { promotionsWorkspace.load(); return; }
   statusFilter = '';
   updateStatusOptions();
   loadView();
@@ -1988,6 +1992,7 @@ document.getElementById('gallery-images').addEventListener('click',async event =
 });
 
 // Inicializar a quinta aba antes de recuperar a sessão e instalar os eventos de navegação.
+const promotionsWorkspace = setupPromotions({ supabase, config });
 const reviewsWorkspace = setupReviews({ supabase, config, openDrawer, closeDrawer });
 
 // Recuperar a sessão apenas depois de os botões e as abas terem eventos associados.
