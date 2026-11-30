@@ -11,9 +11,9 @@ export const fixtureOrder={
   payment_status:'unpaid',payment_provider:'stripe',order_status:'awaiting_payment',attachments:[],
   order_items:[{id:'00000000-0000-4000-8000-000000000826',name:'Rumo ao Natal',quantity:1,line_amount:1290,product_code:'natal_carrinha_pinheiro',variant_code:'natal_carrinha_pinheiro:default',product_snapshot:{},personalization:{fragrance:'Cashmere'}}],
 };
-export async function captureCheckout({promoCode,claimed=true,origin,env={}}={}) {
+export async function captureCheckout({promoCode,claimed=true,origin,env={},shippingAmount=590}={}) {
   let payload;
-  const client=database(q=>({data:q.operation==='select'?structuredClone(fixtureOrder):null}));
+  const client=database(q=>({data:q.operation==='select'?{...structuredClone(fixtureOrder),shipping_amount:shippingAmount,total_amount:1290+shippingAmount}:null}));
   client.rpc=async(name)=>({data:name==='claim_test_checkout_code'?claimed:true});
   const stripe={checkout:{sessions:{create:async body=>{payload=body;return {id:'cs_local',url:'https://checkout.stripe.com/local',metadata:body.metadata}}}}};
   const {handler,core}=await loadFunction('checkout-session',{client,stripe,env});
@@ -23,7 +23,9 @@ export async function captureCheckout({promoCode,claimed=true,origin,env={}}={})
 test('normal checkout preserves server prices and promotion codes',async()=>{
   const {response,payload,client}=await captureCheckout();
   assert.equal(response.status,200);
-  assert.equal(payload.line_items.reduce((n,l)=>n+l.price_data.unit_amount*l.quantity,0),1880);
+  assert.equal(payload.line_items.reduce((n,l)=>n+l.price_data.unit_amount*l.quantity,0),1290);
+  assert.equal(payload.shipping_options[0].shipping_rate_data.fixed_amount.amount,590);
+  assert.equal(payload.metadata.shipping_pricing,"separate");
   assert.equal(payload.allow_promotion_codes,true);
   assert.equal(client.calls.filter(q=>q.operation==='update').length,0);
 });
@@ -46,4 +48,10 @@ test('redirects use configured site or the existing preview, never arbitrary Ori
   }
   const {payload}=await captureCheckout({env:{SITE_URL:'http://127.0.0.1:4173'}});
   assert.ok(payload.success_url.startsWith('http://127.0.0.1:4173/'));
+});
+
+test("free shipping remains zero and cannot become a discountable article",async()=>{
+  const {response,payload}=await captureCheckout({shippingAmount:0});
+  assert.equal(response.status,200);assert.equal(payload.shipping_options,undefined);
+  assert.equal(payload.line_items.reduce((n,l)=>n+l.price_data.unit_amount*l.quantity,0),1290);
 });
