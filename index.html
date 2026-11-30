@@ -28,7 +28,7 @@
 <script>(function(){
  var p={};new Intl.DateTimeFormat('en-GB',{timeZone:'Europe/Lisbon',year:'numeric',month:'2-digit',day:'2-digit'}).formatToParts(new Date()).forEach(function(x){if(x.type!=='literal')p[x.type]=x.value;});
  var day=Number(p.year)*10000+Number(p.month)*100+Number(p.day);
- document.documentElement.classList.toggle('christmas-season-on',day>=20261101&&day<=20261225);
+ document.documentElement.classList.toggle('christmas-season-on',day>=20261101&&day<=20261226);
 })()</script>
 <!-- SEO:START -->
 <title>Love Essences | Lembranças Personalizadas e Presentes Artesanais</title>
@@ -18538,7 +18538,7 @@ renderCart();
 
 
 <script>
-/* Exclusivo Natal 2026; a partir de 26 dezembro Europe/Lisbon regressa automaticamente a loja habitual. */
+/* Exclusivo Natal 2026; a partir de 27 dezembro Europe/Lisbon regressa automaticamente a loja habitual. */
 (function(){
  "use strict";
  var selected="all";
@@ -18551,7 +18551,7 @@ renderCart();
      .formatToParts(new Date()).forEach(function(x){if(x.type!=="literal")p[x.type]=x.value;});
    return Number(p.year)*10000+Number(p.month)*100+Number(p.day);
  }
- function inSeason(){var day=todayPortugal();return day>=20261101&&day<=20261225;}
+ function inSeason(){var day=todayPortugal();return day>=20261101&&day<=20261226;}
  function onNatalPage(){
    return inSeason() && typeof currentCategory!=="undefined" && currentCategory==="natal" &&
      !!document.querySelector("#page-shop.page.active");
@@ -18598,6 +18598,14 @@ renderCart();
    related.innerHTML='<h3>Também te pode interessar</h3><div class="shop-products-grid" id="natal26-related-grid"></div>'+
      '<div class="natal26-related-more"><a href="/loja/" class="natal26-store-text-link">Ver toda a Loja</a></div>';
    grid.insertAdjacentElement("afterend",related);
+   var partner=document.createElement("section");
+   partner.id="happy-giftlist-partner";
+   partner.hidden=true;
+   partner.setAttribute("aria-label","Parceria Happy Giftlist");
+   partner.style.cssText="margin:2.8rem auto 0;padding:1.75rem 1rem;text-align:center;border-top:1px solid rgba(180,104,171,.18);max-width:790px;color:var(--warm-gray);font-family:var(--sans);";
+   partner.innerHTML='<h3 style="font-size:1.25rem;color:var(--deep-rose);margin:0 0 .75rem">Um Natal ainda mais especial</h3>'+
+     '<p style="font-size:.9rem;line-height:1.75;margin:0">Em parceria com a Happy Giftlist, cria a tua <a href="https://happygiftlist.com/pt/lista-de-desejos-de-natal/criar" target="_blank" rel="noopener noreferrer" style="color:var(--deep-rose);text-decoration:underline">lista de Natal</a> ou organiza um <a href="https://happygiftlist.com/pt/amigo-secreto/criar" target="_blank" rel="noopener noreferrer" style="color:var(--deep-rose);text-decoration:underline">amigo secreto online</a> e torna a troca de presentes ainda mais especial.</p>';
+   related.insertAdjacentElement("afterend",partner);
    var recommendations=related.querySelector("#natal26-related-grid");
    var sourceCards=Array.from(grid.querySelectorAll(".product-card"));
    recommendedIds.forEach(function(id){
@@ -18682,6 +18690,8 @@ renderCart();
    if(!mounted)return;
    var day=todayPortugal();
    var on=onNatalPage();
+   var partner=document.getElementById("happy-giftlist-partner");
+   if(partner)partner.hidden=!(day>=20261130&&day<=20261226&&typeof currentCategory!=="undefined"&&currentCategory==="natal"&&document.querySelector("#page-shop.page.active"));
    document.body.classList.toggle("natal26-shop",on);
    document.body.classList.toggle("natal26-business-selected",on&&selected==="business");
    var text=document.getElementById("natal26-deadline");
