@@ -30,6 +30,20 @@
  var day=Number(p.year)*10000+Number(p.month)*100+Number(p.day);
  document.documentElement.classList.toggle('christmas-season-on',day>=20261101&&day<=20261226);
 })()</script>
+<style>#happy-giftlist-partner{display:none!important}html.happy-giftlist-active #happy-giftlist-partner{display:block!important}</style>
+<script>
+(function(){
+ function sync(){
+  var p={};new Intl.DateTimeFormat("en-GB",{timeZone:"Europe/Lisbon",year:"numeric",month:"2-digit",day:"2-digit"}).formatToParts(new Date()).forEach(function(x){if(x.type!=="literal")p[x.type]=x.value;});
+  var day=Number(p.year)*10000+Number(p.month)*100+Number(p.day);
+  var natal=/^\/categorias\/natal\/?$/.test(location.pathname);
+  document.documentElement.classList.toggle("happy-giftlist-active",day>=20261130&&day<=20261226&&natal);
+ }
+ sync();
+ ["pushState","replaceState"].forEach(function(k){var original=history[k];history[k]=function(){var result=original.apply(this,arguments);sync();return result;};});
+ window.addEventListener("popstate",sync);document.addEventListener("visibilitychange",sync);setInterval(sync,60000);
+})();
+</script>
 <!-- SEO:START -->
 <title>Love Essences | Lembranças Personalizadas e Presentes Artesanais</title>
 <meta name="description" content="Descobre presentes artesanais e personalizados, sabonetes, velas, difusores e lembranças para momentos especiais, feitos à mão em Portugal."/>
@@ -10439,6 +10453,10 @@ body.natal26-shop #page-shop .shop-products-grid .natal26-price-hidden {display:
     <div class="commercial-seo-inner" id="commercial-seo-inner"></div>
   </section>
 
+  <section id="happy-giftlist-partner" aria-label="Parceria Happy Giftlist" style="margin:2rem auto;padding:2rem 5vw;text-align:center;border-top:1px solid rgba(180,104,171,.18);max-width:790px;color:var(--warm-gray);font-family:var(--sans);">
+    <h3 style="font-size:1.25rem;color:var(--deep-rose);margin:0 0 .75rem">Um Natal ainda mais especial</h3>
+    <p style="font-size:.9rem;line-height:1.75;margin:0">Em parceria com a Happy Giftlist, cria a tua <a href="https://happygiftlist.com/pt/lista-de-desejos-de-natal/criar" target="_blank" rel="noopener noreferrer" style="color:var(--deep-rose);text-decoration:underline">lista de Natal</a> ou organiza um <a href="https://happygiftlist.com/pt/amigo-secreto/criar" target="_blank" rel="noopener noreferrer" style="color:var(--deep-rose);text-decoration:underline">amigo secreto online</a> e torna a troca de presentes ainda mais especial.</p>
+  </section>
   <!-- Personalização: bloco centrado na coleção Natal e restantes categorias -->
   <section id="shop-personal-order-cta" class="bg-white px-[5vw] py-16 md:px-[8vw]" aria-label="Encomendas personalizadas" style="text-align:center; box-sizing:border-box; width:100%;">
     <div style="width:100%; max-width:760px; margin:0 auto; display:flex; flex-direction:column; align-items:center; justify-content:center; text-align:center;">
@@ -18598,14 +18616,6 @@ renderCart();
    related.innerHTML='<h3>Também te pode interessar</h3><div class="shop-products-grid" id="natal26-related-grid"></div>'+
      '<div class="natal26-related-more"><a href="/loja/" class="natal26-store-text-link">Ver toda a Loja</a></div>';
    grid.insertAdjacentElement("afterend",related);
-   var partner=document.createElement("section");
-   partner.id="happy-giftlist-partner";
-   partner.hidden=true;
-   partner.setAttribute("aria-label","Parceria Happy Giftlist");
-   partner.style.cssText="margin:2.8rem auto 0;padding:1.75rem 1rem;text-align:center;border-top:1px solid rgba(180,104,171,.18);max-width:790px;color:var(--warm-gray);font-family:var(--sans);";
-   partner.innerHTML='<h3 style="font-size:1.25rem;color:var(--deep-rose);margin:0 0 .75rem">Um Natal ainda mais especial</h3>'+
-     '<p style="font-size:.9rem;line-height:1.75;margin:0">Em parceria com a Happy Giftlist, cria a tua <a href="https://happygiftlist.com/pt/lista-de-desejos-de-natal/criar" target="_blank" rel="noopener noreferrer" style="color:var(--deep-rose);text-decoration:underline">lista de Natal</a> ou organiza um <a href="https://happygiftlist.com/pt/amigo-secreto/criar" target="_blank" rel="noopener noreferrer" style="color:var(--deep-rose);text-decoration:underline">amigo secreto online</a> e torna a troca de presentes ainda mais especial.</p>';
-   related.insertAdjacentElement("afterend",partner);
    var recommendations=related.querySelector("#natal26-related-grid");
    var sourceCards=Array.from(grid.querySelectorAll(".product-card"));
    recommendedIds.forEach(function(id){
@@ -18690,8 +18700,6 @@ renderCart();
    if(!mounted)return;
    var day=todayPortugal();
    var on=onNatalPage();
-   var partner=document.getElementById("happy-giftlist-partner");
-   if(partner)partner.hidden=!(day>=20261130&&day<=20261226&&typeof currentCategory!=="undefined"&&currentCategory==="natal"&&document.querySelector("#page-shop.page.active"));
    document.body.classList.toggle("natal26-shop",on);
    document.body.classList.toggle("natal26-business-selected",on&&selected==="business");
    var text=document.getElementById("natal26-deadline");
