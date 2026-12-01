@@ -100,8 +100,8 @@
 <!-- SEO:END -->
 <link rel="icon" type="image/png" href="./assets/love-essences-social-logo.png"/>
 <link rel="apple-touch-icon" href="./assets/love-essences-social-logo.png"/>
-<link rel="preload" as="image" href="./assets/hero/hero-floral-aboboras.png" media="(min-width: 769px)" fetchpriority="high"/>
-<link rel="preload" as="image" href="./assets/hero/hero-floral-aboboras.png" media="(max-width: 768px)" fetchpriority="high"/>
+<link rel="preload" as="image" href="./assets/hero/hero-floral-aboboras.webp" media="(min-width: 769px)" fetchpriority="high"/>
+<link rel="preload" as="image" href="./assets/hero/hero-floral-aboboras.webp" media="(max-width: 768px)" fetchpriority="high"/>
 <link rel="stylesheet" href="./dist/output.css"/>
 <link rel="stylesheet" href="./assets/css/analytics-consent.css"/>
 <link rel="stylesheet" href="./assets/css/commerce.css"/>
@@ -280,6 +280,11 @@
   }
   .seo-breadcrumb a:hover,
   .seo-breadcrumb a:focus-visible { color: var(--deep-rose); }
+  #homepage-featured-products .product-name a { display: inline-flex; align-items: center; min-height: 24px; }
+  #homepage-featured-products .section-label, #page-home .values-panel-head .section-label,
+  #page-home .feedback-panel-head .section-label, #page-home .instagram-feed .section-label, #page-home .instagram-handle,
+  #page-product .pd-category, #page-product .pd-section h4, #page-product .pd-section h4 span,
+  #page-product .pd-reference-upload .pd-custom-note { color: var(--deep-rose) !important; }
   .product-name a { color: inherit; text-decoration: none; }
 
   /* .hero legacy removido, usar .hero-premium */
@@ -7896,7 +7901,7 @@ html.happy-giftlist-active #page-shop #shop-personal-order-cta{padding-top:32px!
     }
 
     .home-hero-photo-image {
-      content: url('assets/hero/hero-floral-aboboras.png');
+      content: url('assets/hero/hero-floral-aboboras.webp');
       inset: 0 !important;
       width: 100% !important;
       height: 100% !important;
@@ -8018,7 +8023,7 @@ html.happy-giftlist-active #page-shop #shop-personal-order-cta{padding-top:32px!
     }
 
     .home-hero-photo-image {
-      content: url('assets/hero/hero-floral-aboboras.png');
+      content: url('assets/hero/hero-floral-aboboras.webp');
       width: 100% !important;
       height: 100% !important;
       object-fit: cover !important;
@@ -8722,7 +8727,7 @@ html.happy-giftlist-active #page-shop #shop-personal-order-cta{padding-top:32px!
     }
 
     #page-home .home-hero-photo-image {
-      content: url('assets/hero/hero-floral-aboboras.png');
+      content: url('assets/hero/hero-floral-aboboras.webp');
       width: 100% !important;
       height: 100% !important;
       object-fit: cover !important;
@@ -9299,7 +9304,7 @@ html.happy-giftlist-active #page-shop #shop-personal-order-cta{padding-top:32px!
   </section>
   <!-- HERO -->
   <section class="hero-premium home-hero-photo">
-    <img class="home-hero-photo-image" src="assets/hero/hero-floral-aboboras.png" alt="Arranjos florais artesanais e peças decorativas em forma de abóbora Love Essences" loading="eager" fetchpriority="high"/>
+    <img class="home-hero-photo-image" src="assets/hero/hero-floral-aboboras.webp" alt="Arranjos florais artesanais e peças decorativas em forma de abóbora Love Essences" loading="eager" fetchpriority="high"/>
     <div class="home-hero-photo-shade" aria-hidden="true"></div>
     <div class="hero-premium-inner">
       <div class="hero-premium-copy">
@@ -9451,7 +9456,7 @@ html.happy-giftlist-active #page-shop #shop-personal-order-cta{padding-top:32px!
       <div class="product-card home-natal-featured-card">
         <div class="product-img has-photo home-natal-photo-placeholder">
           <span class="product-tag home-natal-new-tag">NOVIDADE</span>
-          <img src="assets/products/carrinha-natal-capa.png" alt="Rumo ao Natal, carrinha artesanal com pinheiro Love Essences" loading="lazy" decoding="async" style="width:100%;height:100%;object-fit:contain;background:#fff"/>
+          <img src="assets/products/carrinha-natal-capa.png" srcset="assets/products/carrinha-natal-capa.webp 315w, assets/products/carrinha-natal-capa.png 1086w" sizes="(max-width: 768px) 44vw, 260px" alt="Rumo ao Natal, carrinha artesanal com pinheiro Love Essences" loading="lazy" decoding="async" style="width:100%;height:100%;object-fit:contain;background:#fff"/>
         </div>
         <div class="product-info">
           <h3 class="product-name">Rumo ao Natal</h3>
@@ -9638,22 +9643,22 @@ html.happy-giftlist-active #page-shop #shop-personal-order-cta{padding-top:32px!
         <div class="why-cards">
           <div class="why-card">
             <span class="why-icon">🌿</span>
-            <h4>100% Natural</h4>
+            <h4 aria-level="3">100% Natural</h4>
             <p>Ingredientes selecionados com cuidado para a pele e para o planeta.</p>
           </div>
           <div class="why-card">
             <span class="why-icon">✋</span>
-            <h4>Feito à Mão</h4>
+            <h4 aria-level="3">Feito à Mão</h4>
             <p>Cada peça é única. Não existe linha de produção, existe dedicação.</p>
           </div>
           <div class="why-card">
             <span class="why-icon">💌</span>
-            <h4>Com Mensagem</h4>
+            <h4 aria-level="3">Com Mensagem</h4>
             <p>Pode incluir uma mensagem personalizada em cada encomenda.</p>
           </div>
           <div class="why-card">
             <span class="why-icon">🐾</span>
-            <h4>Cruelty-Free</h4>
+            <h4 aria-level="3">Cruelty-Free</h4>
             <p>Porque o amor que transmitimos começa pelos valores que defendemos.</p>
           </div>
         </div>
@@ -10132,7 +10137,7 @@ html.happy-giftlist-active #page-shop #shop-personal-order-cta{padding-top:32px!
       <div class="product-card natal-product-card" data-category="natal" data-occasion="alguem-especial" data-natal-only="true">
         <div class="product-img has-photo">
           <span class="product-tag natal-new-tag">NOVIDADE</span>
-          <img src="assets/products/carrinha-natal-capa.png" alt="Rumo ao Natal, carrinha com pinheiro artesanal" loading="lazy" decoding="async"/>
+          <img src="assets/products/carrinha-natal-capa.png" srcset="assets/products/carrinha-natal-capa.webp 315w, assets/products/carrinha-natal-capa.png 1086w" sizes="(max-width: 768px) 44vw, 260px" alt="Rumo ao Natal, carrinha com pinheiro artesanal" loading="lazy" decoding="async"/>
         </div>
         <div class="product-info">
           <h3 class="product-name">Rumo ao Natal</h3>
@@ -10500,19 +10505,19 @@ html.happy-giftlist-active #page-shop #shop-personal-order-cta{padding-top:32px!
       </div>
 
       <div class="pd-section">
-        <h4 id="pd-story-title">A peça</h4>
+        <h4 aria-level="2" id="pd-story-title">A peça</h4>
         <p id="pd-story"></p>
       </div>
 
       <!-- Seletor de tamanho/opção (visível apenas para produtos com múltiplas escolhas) -->
       <div class="pd-section" id="pd-size-section" style="display:none;">
-        <h4 id="pd-size-title">Escolhe o tamanho</h4>
+        <h4 aria-level="2" id="pd-size-title">Escolhe o tamanho</h4>
         <div class="pd-sizes" id="pd-sizes"></div>
       </div>
 
       <!-- Opções de vela para a bola de Natal -->
       <div class="pd-section" id="pd-natal-candle-section" style="display:none;">
-        <h4>Adicionar vela</h4>
+        <h4 aria-level="2">Adicionar vela</h4>
         <label for="pd-natal-candle">Escolhe se queres adicionar uma vela</label>
         <select class="pd-natal-select" id="pd-natal-candle" onchange="updateProductPrice()"></select>
         <p class="pd-custom-note" id="pd-natal-candle-note"></p>
@@ -10520,7 +10525,7 @@ html.happy-giftlist-active #page-shop #shop-personal-order-cta{padding-top:32px!
 
       <!-- Acabamento dourado opcional no Carrossel Encantado -->
       <div class="pd-section" id="pd-golden-details-section" style="display:none;">
-        <h4>Acabamento</h4>
+        <h4 aria-level="2">Acabamento</h4>
         <label for="pd-golden-details" style="display:flex;align-items:center;gap:0.65rem;cursor:pointer;">
           <input type="checkbox" id="pd-golden-details" onchange="updateProductPrice()" style="width:18px;height:18px;accent-color:#a98042;"/>
           Detalhes em dourado (+2€)
@@ -10529,39 +10534,39 @@ html.happy-giftlist-active #page-shop #shop-personal-order-cta{padding-top:32px!
 
       <!-- Cor da vela Abóbora e indicação de aromas pendentes -->
       <div class="pd-section" id="pd-natal-color-section" style="display:none;">
-        <h4>Escolhe a cor</h4>
+        <h4 aria-level="2">Escolhe a cor</h4>
         <div class="pd-fabrics" id="pd-natal-colors"></div>
       </div>
       <div class="pd-section" id="pd-natal-note-section" style="display:none;">
-        <h4>Escolhe a fragrância <span class="pd-required-mark">*</span></h4>
+        <h4 aria-level="2">Escolhe a fragrância <span class="pd-required-mark">*</span></h4>
         <div class="pd-soap-fragrance-groups" id="pd-natal-fragrance-groups" role="radiogroup" aria-label="Fragrâncias da coleção Natal" aria-required="true"></div>
         <p class="pd-custom-note" id="pd-natal-note">Seleciona a fragrância pretendida.</p>
       </div>
 
       <!-- Cor da caixa (visível apenas para produtos com caixas coloridas) -->
       <div class="pd-section" id="pd-box-color-section" style="display:none;">
-        <h4>Escolhe a cor da caixa</h4>
+        <h4 aria-level="2">Escolhe a cor da caixa</h4>
         <div class="pd-fabrics" id="pd-box-colors"></div>
         <p class="pd-custom-note" id="pd-box-color-note"></p>
       </div>
 
       <!-- Cor do ursinho (visível apenas para boxes com ursinho) -->
       <div class="pd-section" id="pd-bear-color-section" style="display:none;">
-        <h4>Escolhe a cor do ursinho</h4>
+        <h4 aria-level="2">Escolhe a cor do ursinho</h4>
         <div class="pd-fabrics" id="pd-bear-colors"></div>
         <p class="pd-custom-note" id="pd-bear-color-note"></p>
       </div>
 
       <!-- Opções de tecido (visível apenas para artigos em tecido) -->
       <div class="pd-section" id="pd-fabric-section" style="display:none;">
-        <h4 id="pd-fabric-title">Escolhe o tecido</h4>
+        <h4 aria-level="2" id="pd-fabric-title">Escolhe o tecido</h4>
         <div class="pd-fabrics" id="pd-fabrics"></div>
         <p class="pd-custom-note" id="pd-fabric-note"></p>
       </div>
 
       <!-- Campo livre de escolha (visível apenas nos produtos que o exigem) -->
       <div class="pd-section" id="pd-free-text-section" style="display:none;">
-        <h4 id="pd-free-text-title">Escolhe a opção</h4>
+        <h4 aria-level="2" id="pd-free-text-title">Escolhe a opção</h4>
         <div class="pd-custom">
           <label for="pd-free-text" id="pd-free-text-label">Indica a tua escolha</label>
           <input type="text" id="pd-free-text" maxlength="120"/>
@@ -10571,7 +10576,7 @@ html.happy-giftlist-active #page-shop #shop-personal-order-cta{padding-top:32px!
 
       <!-- Bloco de personalização (visível apenas para produtos personalizáveis) -->
       <div class="pd-section" id="pd-custom-section" style="display:none;">
-        <h4>Personalização</h4>
+        <h4 aria-level="2">Personalização</h4>
         <div class="pd-custom">
           <label for="pd-custom-text" id="pd-custom-label">Texto a gravar</label>
           <input type="text" id="pd-custom-text" placeholder="Ex: Mãe, obrigada por tudo." maxlength="60"/>
@@ -10581,7 +10586,7 @@ html.happy-giftlist-active #page-shop #shop-personal-order-cta{padding-top:32px!
 
       <!-- Detalhes de evento (visível apenas para lembranças personalizadas) -->
       <div class="pd-section" id="pd-event-section" style="display:none;">
-        <h4>Personalização do evento</h4>
+        <h4 aria-level="2">Personalização do evento</h4>
         <div class="pd-event-form">
           <div class="pd-event-field">
             <label for="pd-event-qty">Quantidade</label>
@@ -10635,7 +10640,7 @@ html.happy-giftlist-active #page-shop #shop-personal-order-cta{padding-top:32px!
       </div>
 
       <div class="pd-section" id="pd-reference-section">
-        <h4>Imagem de referência <span style="font-weight:400;text-transform:none;letter-spacing:0;">(opcional)</span></h4>
+        <h4 aria-level="2">Imagem de referência <span style="font-weight:400;text-transform:none;letter-spacing:0;">(opcional)</span></h4>
         <div class="pd-reference-upload">
           <input type="file" id="pd-reference-files" accept=".jpg,.jpeg,.png,.pdf,image/jpeg,image/png,application/pdf" multiple onchange="LoveCommerce.setProductFiles(this.files)"/>
           <div class="pd-reference-upload-row">
@@ -10649,13 +10654,13 @@ html.happy-giftlist-active #page-shop #shop-personal-order-cta{padding-top:32px!
 
       <!-- Composição / Detalhes do produto -->
       <div class="pd-section" id="pd-details-section">
-        <h4>Detalhes</h4>
+        <h4 aria-level="2">Detalhes</h4>
         <p id="pd-details"></p>
       </div>
 
       <!-- Ideal para -->
       <div class="pd-section">
-        <h4>Ideal para</h4>
+        <h4 aria-level="2">Ideal para</h4>
         <div class="pd-tags" id="pd-tags"></div>
         <div class="pd-related-links" id="pd-related-links" aria-label="Explorar páginas relacionadas"></div>
       </div>
@@ -11464,7 +11469,7 @@ html.happy-giftlist-active #page-shop #shop-personal-order-cta{padding-top:32px!
       <p class="footer-brand-values"><span>Feito à mão</span><span>Cruelty-free</span><span>Personalizável</span></p>
     </div>
     <div class="footer-col footer-col-shop">
-      <h5>Loja</h5>
+      <h5 aria-level="2">Loja</h5>
       <ul>
         <li><a href="/categorias/colecao-assinatura/" onclick="openShopCategory('pecas'); return false;">Coleção Assinatura</a></li>
         <li><a href="/categorias/colecao-memorias/" onclick="openShopCategory('memorias'); return false;">Coleção Memórias</a></li>
@@ -11476,7 +11481,7 @@ html.happy-giftlist-active #page-shop #shop-personal-order-cta{padding-top:32px!
       </ul>
     </div>
     <div class="footer-col footer-col-occasions">
-      <h5>Ocasiões</h5>
+      <h5 aria-level="2">Ocasiões</h5>
       <ul>
         <li><a href="/ocasioes/aniversarios/" onclick="openOccasion('aniversarios'); return false;">Aniversários</a></li>
         <li><a href="/ocasioes/presente-romantico/" onclick="openOccasion('presente-romantico'); return false;">Presente Romântico</a></li>
@@ -11489,7 +11494,7 @@ html.happy-giftlist-active #page-shop #shop-personal-order-cta{padding-top:32px!
       </ul>
     </div>
     <div class="footer-col footer-col-brand">
-      <h5>A Marca</h5>
+      <h5 aria-level="2">A Marca</h5>
       <ul>
         <li><a href="/sobre-nos/" onclick="showPage('about'); return false;">Sobre Nós</a></li>
         <li><a href="/acompanhar-encomenda/" onclick="showPage('tracking'); return false;">Acompanhar</a></li>
@@ -11500,7 +11505,7 @@ html.happy-giftlist-active #page-shop #shop-personal-order-cta{padding-top:32px!
       </ul>
     </div>
     <div class="footer-col footer-col-legal">
-      <h5>Legal</h5>
+      <h5 aria-level="2">Legal</h5>
       <ul>
         <li><a href="/politica-de-privacidade/" onclick="showPage('privacy'); return false;">Política de Privacidade</a></li>
         <li><a href="/termos-de-servico/" onclick="showPage('terms'); return false;">Termos de Serviço</a></li>
