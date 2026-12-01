@@ -14502,6 +14502,12 @@ function buildMainlandShippingService() {
   };
 }
 
+function productCategoryKey(product) {
+  return Object.keys(LOVE_CATEGORY_SEO).find(function(key) {
+    return LOVE_CATEGORY_SEO[key].label === product.category;
+  }) || 'eventos';
+}
+
 function buildBreadcrumbSchema(items) {
   return {
     '@type': 'BreadcrumbList',
@@ -14542,12 +14548,8 @@ function buildStructuredData(state, canonical, seo) {
     });
   } else if (state.page === 'product' && state.productId && PRODUCT_CATALOG[state.productId]) {
     var product = PRODUCT_CATALOG[state.productId];
-    var categorySeo = product.category === 'Coleção Assinatura'
-      ? LOVE_CATEGORY_SEO.pecas
-      : product.category === 'Coleção Memórias'
-        ? LOVE_CATEGORY_SEO.memorias
-        : LOVE_CATEGORY_SEO.eventos;
-    var categoryKey = product.category === 'Coleção Assinatura' ? 'pecas' : product.category === 'Coleção Memórias' ? 'memorias' : 'eventos';
+    var categoryKey = productCategoryKey(product);
+    var categorySeo = LOVE_CATEGORY_SEO[categoryKey];
     var productSchema = {
       '@type': 'Product',
       '@id': canonical + '#product',
@@ -14643,7 +14645,7 @@ function updateRouteContent(state) {
   }
   if (state.page === 'product' && state.productId && PRODUCT_CATALOG[state.productId]) {
     var product = PRODUCT_CATALOG[state.productId];
-    var categoryKey = product.category === 'Coleção Assinatura' ? 'pecas' : product.category === 'Coleção Memórias' ? 'memorias' : 'eventos';
+    var categoryKey = productCategoryKey(product);
     var categoryNode = document.getElementById('product-breadcrumb-category');
     var nameNode = document.getElementById('product-breadcrumb-name');
     if (categoryNode) categoryNode.innerHTML = '<a href="' + LOVE_CATEGORY_ROUTES[categoryKey] + '" data-le-onclick="shop-category" data-le-category="' + categoryKey + '">' + product.category + '</a>';
