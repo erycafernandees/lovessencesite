@@ -887,8 +887,15 @@ async function loadView() {
 
 async function loadOrders() {
   document.getElementById('summary-grid').classList.remove('projects-summary');
-  const result = await adminApi('list-orders');
-  const rows = (result.data || []).filter(row => row.payment_provider !== 'stripe' || ['paid', 'partially_refunded', 'refunded'].includes(row.payment_status) || Boolean(row.paid_at));
+  const orders = new Map();
+  let page = 1;
+  let result;
+  do {
+    result = await adminApi('list-orders', { page });
+    for (const order of result.data || []) orders.set(order.id, order);
+    page++;
+  } while (result.data?.length && (page - 1) * result.pageSize < result.count);
+  const rows = Array.from(orders.values()).filter(row => row.payment_provider !== 'stripe' || ['paid', 'partially_refunded', 'refunded'].includes(row.payment_status) || Boolean(row.paid_at));
   selectedTestOrders.clear();
   selectedDraftOrders.clear();
   currentRows = rows;
