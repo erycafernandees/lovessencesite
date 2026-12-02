@@ -1385,6 +1385,9 @@
   }
 
   /* Seletor de tamanho, refinado, premium */
+  .bilhete-model-photo { width: 100%; height: 6rem; object-fit: contain; display: block; margin-bottom: .4rem; }
+  .bilhete-material { grid-column: 1 / -1; border: 0; padding: 0; }
+  .bilhete-material button { margin: .4rem .4rem 0 0; }
   .pd-sizes { display: grid; grid-template-columns: repeat(3, 1fr); gap: 0.7rem; margin-top: 0.6rem; }
   .pd-size {
     background: #fff;
@@ -10412,9 +10415,9 @@ html.happy-giftlist-active #page-shop #shop-personal-order-cta{padding-top:32px!
         <div class="product-img has-photo relative flex items-center justify-center"><img src="assets/products/covers/bilhete-perfumado.png" alt="Bilhete Perfumado, sabonete floral com cartão Love Essences" loading="lazy"/></div>
         <div class="product-info">
           <h3 class="product-name">Bilhete Perfumado</h3>
-          <p class="product-desc">Sabonete com cartão personalizado. Mínimo 12 unidades, forma e essência sujeitas a disponibilidade. Um detalhe que fica na memória.</p>
+          <p class="product-desc">Postal personalizado com uma peça perfumada à escolha. A partir de 12 unidades.</p>
           <p class="product-fragrance-note"><strong>Fragrâncias disponíveis</strong>Baunilha · Colónia de bebé · Dove · Explosão floral · Flor de algodão · Lavanda · Talco · Talco com jasmim</p>
-          <div class="product-footer"><span class="product-price">2€/un</span><button type="button" class="product-btn" onclick="openProduct('bilhete_perfumado')">Personalizar</button></div>
+          <div class="product-footer"><span class="product-price">Desde 2€/un</span><button type="button" class="product-btn" onclick="openProduct('bilhete_perfumado')">Personalizar</button></div>
         </div>
       </div>
       <div class="product-card group rounded-[26px] bg-white/95 shadow-[0_18px_48px_rgba(102,19,94,0.10)] transition duration-300 hover:-translate-y-1 hover:shadow-[0_28px_70px_rgba(102,19,94,0.16)]" data-category="eventos" data-occasion="casamentos-batizados">
@@ -12183,7 +12186,7 @@ var I18N_EXTRA_TEXT = {
     "Baunilha · Colónia de bebé · Dove · Explosão floral · Flor de algodão · Lavanda · Talco · Talco com jasmim": "Vanilla · Baby cologne · Dove · Floral explosion · Cotton flower · Lavender · Talc · Talc with jasmine",
     "Vela bubble com tag e cordão ou com caixa personalizada. Mínimo 15 unidades. Uma lembrança suave e memorável.": "Bubble candle with tag and cord or personalized box. Minimum 15 units. A soft and memorable favour.",
     "Vela em frasco com rolha. Aromas suaves, escolhidos para combinar com a ocasião. Encomenda mínima de 10 unidades.": "Cork jar candle. Soft scents chosen to match the occasion. Minimum order of 10 units.",
-    "Sabonete com cartão personalizado. Mínimo 12 unidades, forma e essência sujeitas a disponibilidade. Um detalhe que fica na memória.": "Soap with a personalized card. Minimum 12 units; shape and fragrance subject to availability. A detail that stays in memory.",
+    "Postal personalizado com uma peça perfumada à escolha. A partir de 12 unidades.": "Soap with a personalized card. Minimum 12 units; shape and fragrance subject to availability. A detail that stays in memory.",
     "Porta-chaves artesanal em tecido, feito por artesã local. Escolhe o tecido disponível no detalhe do artigo.": "Handmade fabric keyring made by a local artisan. Choose the available fabric in the product details.",
     "Kit de pintura em gesso para crianças: 1 peça com íman, 3 cores, pincel e autocolantes. Depois da atividade, pode decorar o frigorífico com a sua arte.": "Children's plaster painting kit: 1 magnetic piece, 3 colours, brush and stickers. After the activity, it can decorate the fridge with their art.",
     "Kit com 2 peças em gesso com íman, 4 cores, 1 pincel e autocolantes. Para criar e depois expor a arte no frigorífico.": "Kit with 2 magnetic plaster pieces, 4 colours, 1 brush and stickers. Made to create and then display the art on the fridge.",
@@ -12622,7 +12625,7 @@ var I18N_EXTRA_TEXT = {
     "Baunilha · Colónia de bebé · Dove · Explosão floral · Flor de algodão · Lavanda · Talco · Talco com jasmim": "Vainilla · Colonia de bebé · Dove · Explosión floral · Flor de algodón · Lavanda · Talco · Talco con jazmín",
     "Vela bubble com tag e cordão ou com caixa personalizada. Mínimo 15 unidades. Uma lembrança suave e memorável.": "Vela bubble con etiqueta y cordón o con caja personalizada. Mínimo 15 unidades. Un detalle suave y memorable.",
     "Vela em frasco com rolha. Aromas suaves, escolhidos para combinar com a ocasião. Encomenda mínima de 10 unidades.": "Vela en frasco con corcho. Aromas suaves, elegidos para combinar con la ocasión. Pedido mínimo de 10 unidades.",
-    "Sabonete com cartão personalizado. Mínimo 12 unidades, forma e essência sujeitas a disponibilidade. Um detalhe que fica na memória.": "Jabón con tarjeta personalizada. Mínimo 12 unidades; forma y esencia sujetas a disponibilidad. Un detalle que permanece en la memoria.",
+    "Postal personalizado com uma peça perfumada à escolha. A partir de 12 unidades.": "Jabón con tarjeta personalizada. Mínimo 12 unidades; forma y esencia sujetas a disponibilidad. Un detalle que permanece en la memoria.",
     "Porta-chaves artesanal em tecido, feito por artesã local. Escolhe o tecido disponível no detalhe do artigo.": "Llavero artesanal en tela, hecho por artesana local. Elige la tela disponible en el detalle del artículo.",
     "Kit de pintura em gesso para crianças: 1 peça com íman, 3 cores, pincel e autocolantes. Depois da atividade, pode decorar o frigorífico com a sua arte.": "Kit de pintura en yeso para niños: 1 pieza con imán, 3 colores, pincel y pegatinas. Después de la actividad, puede decorar la nevera con su arte.",
     "Kit com 2 peças em gesso com íman, 4 cores, 1 pincel e autocolantes. Para criar e depois expor a arte no frigorífico.": "Kit con 2 piezas en yeso con imán, 4 colores, 1 pincel y pegatinas. Para crear y después exponer el arte en la nevera.",
@@ -15548,9 +15551,21 @@ var PRODUCT_CATALOG = {
     visual: '💌',
     image: 'assets/products/bilhete-perfumado.png',
     visualBg: 'linear-gradient(160deg, #faf1f9 0%, #e3bedf 100%)',
-    storyTitle: 'O sabonete',
-    story: 'Sabonete floral com cartão, criado para ser um detalhe perfumado, simples e muito delicado. A frase ou mensagem pode acompanhar o tema da celebração.',
-    sizes: [],
+    storyTitle: 'O postal',
+    story: 'Escolhe a peça perfumada, a cor e a fragrância. Personalizamos o postal com o nome, a data ou a mensagem da tua celebração.',
+    sizeTitle: 'Escolhe o modelo',
+    photoModels: true,
+    defaultSizeId: 'orquidea_sabonete',
+    freeTextOption: { title: 'Cores', label: 'Que cores gostarias de usar?', cartLabel: 'Cores', placeholder: 'Ex.: rosa claro e branco' },
+    sizes: [
+      { id: 'cavalinho_gesso', model: 'Cavalinho', material: 'Gesso perfumado', label: 'Cavalinho · Gesso perfumado', price: 2, image: 'assets/products/bilhete/cavalinho.webp' },
+      { id: 'margarida_classica_sabonete', model: 'Margarida Clássica', material: 'Sabonete', label: 'Margarida Clássica · Sabonete', price: 2, image: 'assets/products/bilhete/margarida-classica.webp' },
+      { id: 'margarida_classica_cera', model: 'Margarida Clássica', material: 'Cera', label: 'Margarida Clássica · Cera', price: 2, image: 'assets/products/bilhete/margarida-classica.webp' },
+      { id: 'margarida_coracao_sabonete', model: 'Margarida com Coração', material: 'Sabonete', label: 'Margarida com Coração · Sabonete', price: 2, image: 'assets/products/bilhete/margarida-coracao.webp', gallery: ['assets/products/bilhete/margarida-coracao-2.webp'] },
+      { id: 'margarida_coracao_cera', model: 'Margarida com Coração', material: 'Cera', label: 'Margarida com Coração · Cera', price: 2, image: 'assets/products/bilhete/margarida-coracao.webp', gallery: ['assets/products/bilhete/margarida-coracao-2.webp'] },
+      { id: 'coracao_noivos_sabonete', model: 'Coração dos Noivos', material: 'Sabonete', label: 'Coração dos Noivos · Sabonete', price: 2.8, image: 'assets/products/bilhete/coracao-noivos.webp' },
+      { id: 'orquidea_sabonete', model: 'Orquídea', material: 'Sabonete', label: 'Orquídea · Sabonete', price: 3, image: 'assets/products/bilhete-perfumado.png' }
+    ],
     basePrice: 2,
     priceSuffix: '/un',
     eventOptions: true,
@@ -15558,7 +15573,7 @@ var PRODUCT_CATALOG = {
     minQty: 12,
     fragrances: ['Baunilha', 'Colónia de bebé', 'Dove', 'Explosão floral', 'Flor de algodão', 'Lavanda', 'Talco', 'Talco com jasmim'],
     fragranceNote: 'Possibilidade de outra fragrância mediante disponibilidade.',
-    details: 'Inclui: sabonete artesanal em forma sujeita a disponibilidade · Cartão personalizado · Fragrância à escolha sujeita a disponibilidade. Mínimo 12 unidades.',
+    details: 'Cada unidade inclui a peça perfumada e o postal personalizado. Encomenda mínima de 12 unidades.',
     tags: ['💍 Casamentos', '🕊️ Batizados', '🤍 Comunhões', '🧸 Festas infantis'],
     quote: '"Um pequeno bilhete, uma fragrância e uma memória bonita."',
     ctaLabel: 'Adicionar ao Carrinho'
@@ -15868,7 +15883,8 @@ function openProduct(productId, options) {
   sizesEl.innerHTML = '';
   if (p.sizes && p.sizes.length > 0) {
     sizeSection.style.display = '';
-    p.sizes.forEach(function(s, idx) {
+    if (p.photoModels) renderPhotoModels(p, sizesEl);
+    else p.sizes.forEach(function(s, idx) {
       var btn = document.createElement('button');
       btn.type = 'button';
       btn.className = 'pd-size' + (s.id === currentSizeId ? ' active' : '');
@@ -15988,6 +16004,8 @@ function renderProductEventOptions(p) {
   if (qty) {
     var minQty = p.minQty || 1;
     qty.min = minQty;
+    if (p.photoModels) qty.max = 500;
+    else qty.removeAttribute('max');
     qty.value = p.defaultQty || minQty;
     qty.oninput = updateProductPrice;
   }
@@ -16050,6 +16068,7 @@ function renderProductEventOptions(p) {
   }
 
   if (note) {
+    if (p.photoModels) { note.textContent = 'Mínimo de 12 unidades. O postal personalizado está incluído.'; return; }
     note.textContent = p.minQty && p.minQty > 1
       ? 'Quantidade mínima recomendada: ' + p.minQty + ' unidades. Estes dados seguem no carrinho ou no pedido para prepararmos a personalização.'
       : 'Estes dados seguem no carrinho para prepararmos a personalização.';
@@ -16249,6 +16268,50 @@ function selectFabric(fabricId) {
     btn.classList.toggle('active', btn.dataset.fabricId === fabricId);
   });
   updateProductPrice();
+}
+
+function renderPhotoModels(product, container) {
+  var selected = product.sizes.find(function(size) { return size.id === currentSizeId; });
+  container.replaceChildren();
+  var models = new Map();
+  product.sizes.forEach(function(size) {
+    if (!models.has(size.model)) models.set(size.model, size);
+  });
+  function choose(size) {
+    selectSize(size.id);
+    renderPhotoModels(product, container);
+    container.querySelector('[data-focus="' + (size.model === selected.model ? size.id : size.model) + '"]').focus();
+  }
+  function button(label, active, key) {
+    var element = document.createElement('button');
+    element.type = 'button';
+    element.className = 'pd-size' + (active ? ' active' : '');
+    element.dataset.focus = key;
+    element.setAttribute('aria-pressed', String(active));
+    element.textContent = label;
+    return element;
+  }
+  models.forEach(function(size, model) {
+    var option = button(model, selected.model === model, model);
+    var photo = document.createElement('img');
+    photo.src = size.image;
+    photo.alt = '';
+    photo.className = 'bilhete-model-photo';
+    option.prepend(photo);
+    option.onclick = function() { if (selected.model !== model) choose(size); };
+    container.appendChild(option);
+  });
+  var material = document.createElement('fieldset');
+  material.className = 'bilhete-material';
+  var heading = document.createElement('legend');
+  heading.textContent = 'Material';
+  material.appendChild(heading);
+  product.sizes.filter(function(size) { return size.model === selected.model; }).forEach(function(size) {
+    var option = button(size.material, size.id === selected.id, size.id);
+    option.onclick = function() { choose(size); };
+    material.appendChild(option);
+  });
+  container.appendChild(material);
 }
 
 function selectSize(sizeId) {
@@ -16585,7 +16648,7 @@ function getCurrentProductSelection() {
     qty = qtyInput ? parseInt(qtyInput.value, 10) : (p.defaultQty || minQty);
     if (!Number.isFinite(qty) || qty < minQty) {
       qty = minQty;
-      if (qtyInput) qtyInput.value = minQty;
+      if (qtyInput && !p.photoModels) qtyInput.value = minQty;
     }
 
     var nameInput = document.getElementById('pd-event-name');
@@ -16707,6 +16770,10 @@ function formatPrice(value) {
 function handleProductCta() {
   if (!currentProduct) { showPage('contact'); return; }
   var product = PRODUCT_CATALOG[currentProduct];
+  if (product.photoModels) {
+    var quantity = document.getElementById('pd-event-qty');
+    if (!quantity.value || !quantity.reportValidity()) { quantity.focus(); return; }
+  }
   if (product && product.freeTextOption && product.freeTextOption.required) {
     var freeTextInput = document.getElementById('pd-free-text');
     var missingFreeText = !freeTextInput || !freeTextInput.value.trim();
@@ -17330,7 +17397,7 @@ var FRAGRANCE_PRODUCTS = [
   'Luz Serena (3,50€/un)',
   'Doce Luz (3,50€/un)',
   'Memória Perfumada (desde 3,50€/un)',
-  'Bilhete Perfumado (2€/un, mínimo 12)'
+  'Bilhete Perfumado (desde 2€/un, mínimo 12)'
 ];
 
 function toggleFragranceField() {
@@ -17703,6 +17770,7 @@ function updateQty(name, delta) {
 function updateCartLineQty(index, delta) {
   var item = cart[index];
   if (!item) return;
+  if (item.productCode === 'bilhete_perfumado' && (item.qty + delta < 12 || item.qty + delta > 500)) return;
   item.qty = (Number(item.qty) || 0) + delta;
   if (item.qty <= 0) {
     removeCartLine(index);
