@@ -1,6 +1,6 @@
 import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm';
 
-import { setupCrmWorkspace } from './crm-workspace.js?v=20261129';
+import { setupCrmWorkspace } from './crm-workspace.js?v=20261205-stripe-notifications1';
 
 import { prepareGalleryPhoto } from './gallery-photo.js';
 import { setupPromotions } from './promotions-workspace.js?v=20261130-codes1';

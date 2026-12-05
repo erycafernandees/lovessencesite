@@ -17,8 +17,13 @@ export function setupCrmWorkspace({ call, openRecord, navigate }) {
   };
   async function open(item) {
     panel.hidden = true; results.hidden = true; bell.setAttribute('aria-expanded', 'false');
-    if (['order', 'project', 'quote'].includes(item.kind)) await openRecord(item.kind === 'quote' ? 'project' : item.kind, item.id);
+    if (item.kind === 'stripe-reconciliation') { if (item.id) await openRecord('order', item.id); }
+    else if (['order', 'project', 'quote'].includes(item.kind)) await openRecord(item.kind === 'quote' ? 'project' : item.kind, item.id);
     else navigate(item.kind);
+  }
+  function money(cents, currency) {
+    if (!Number.isInteger(cents)) return 'não disponível';
+    return new Intl.NumberFormat('pt-PT', { style: 'currency', currency: /^[a-z]{3}$/i.test(currency || '') ? currency.toUpperCase() : 'EUR' }).format(cents / 100);
   }
   function renderNotifications() {
     const unread = notifications.filter(n => !n.is_read).length;
@@ -30,9 +35,18 @@ export function setupCrmWorkspace({ call, openRecord, navigate }) {
     if (!notifications.length) list.append(element('p', 'Tudo em dia. Sem alertas pendentes.', 'crm-empty'));
     for (const item of notifications) {
       const row = element('div', '', `crm-notification${item.is_read ? ' is-read' : ''}`);
-      const button = element('button', '', 'crm-result'); button.type = 'button';
-      button.append(element('strong', item.title), element('span', item.reference || labels[item.kind]), element('small', item.detail || ''));
-      button.addEventListener('click', async () => {
+      const stripe = item.kind === 'stripe-reconciliation';
+      const hasTarget = !stripe || !!item.id;
+      const button = element(hasTarget ? 'button' : 'div', '', 'crm-result');
+      if (hasTarget) button.type = 'button';
+      button.append(element('strong', item.title), element('span', item.reference || labels[item.kind]));
+      if (stripe) {
+        button.append(element('small', 'Cliente: ' + (item.customer_name || 'não identificado')),
+          element('small', 'Valor no CRM: ' + money(item.total_amount, item.currency) + ' · Stripe: ' + money(item.stripe_amount, item.stripe_currency)),
+          element('small', 'Diagnóstico: ' + (item.detail || 'Por confirmar')),
+          element('small', 'Resolução: ' + (item.resolution === 'resolved' ? 'Resolvida' : 'Em aberto')));
+      } else button.append(element('small', item.detail || ''));
+      if (hasTarget) button.addEventListener('click', async () => {
         try { if (!item.is_read) await markRead([item.event_key]); await open(item); }
         catch (error) { showError(error); }
       });
