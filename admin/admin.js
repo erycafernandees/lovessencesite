@@ -2004,5 +2004,88 @@ document.getElementById('gallery-images').addEventListener('click',async event =
 const promotionsWorkspace = setupPromotions({ supabase, config });
 const reviewsWorkspace = setupReviews({ supabase, config, openDrawer, closeDrawer });
 
+
+/* Lista de produção: leitura das encomendas existentes, sem alterar estados. */
+const productionButton = document.createElement('button');
+productionButton.type = 'button';
+productionButton.className = 'secondary';
+productionButton.textContent = 'Lista de produção';
+productionButton.id = 'production-list-button';
+document.getElementById('new-order-button').after(productionButton);
+
+function productionPending(status) {
+  return ['confirmed','review','awaiting_details','production'].includes(status);
+}
+function productionPaid(order) {
+  if (order.is_test || order.payment_status === 'refunded') return false;
+  if (order.payment_status === 'paid') return true;
+  if (order.payment_status === 'partially_refunded') {
+    return Number(order.total_amount || 0) > (order.payments || []).reduce((n,p) => n + Number(p.refunded_amount || 0), 0);
+  }
+  return order.payment_provider === 'manual' && Number(order.manual_received_amount || 0) > 0;
+}
+function productionDate(row) {
+  return String(row.expected_delivery_date || row.delivery_meeting_at || row.event_date || '').slice(0,10);
+}
+productionButton.addEventListener('click', async () => {
+  const output = window.open('', '_blank');
+  if (!output) { window.alert('Permite a abertura de janelas para consultar a lista de produção.'); return; }
+  output.opener = null;
+  output.document.title = 'Lista de produção';
+  output.document.body.textContent = 'A carregar a lista de produção…';
+  productionButton.disabled = true;
+  try {
+    const direct = [];
+    let page = 1, result;
+    do {
+      result = await adminApi('list-orders', { page });
+      direct.push(...(result.data || []));
+      page++;
+    } while (result.data?.length && (page - 1) * result.pageSize < result.count);
+    const [manuals, projects] = await Promise.all([adminApi('list-manual-orders'), adminApi('list-projects')]);
+    const orders = [...new Map([...direct, ...(manuals.data || [])].map(o => [o.id,o])).values()];
+    const candidates = [
+      ...orders.filter(o => productionPending(o.order_status) && productionPaid(o)).map(o => ({kind:'order',id:o.id})),
+      ...(projects.data || []).filter(p => productionPending(p.fulfillment_status) && !['declined','archived'].includes(p.status) && projectReceivedAmount(p)>0).map(p => ({kind:'project',id:p.id}))
+    ];
+    const records = [];
+    const warnings = [];
+    for (const candidate of candidates) {
+      try {
+        const row = await adminApi(candidate.kind === 'order' ? 'get-order' : 'get-project', {id:candidate.id});
+        if (candidate.kind === 'order') {
+          if (!productionPending(row.order_status) || !productionPaid(row)) continue;
+          records.push({row, ref:row.order_number, status:row.order_status, items:row.order_items || [], notes:row.notes || ''});
+        } else {
+          if (!productionPending(row.fulfillment_status) || ['declined','archived'].includes(row.status) || projectReceivedAmount(row)<=0) continue;
+          const quote = lastProjectQuote(row,true) || lastProjectQuote(row);
+          const items = (quote?.quote_items || []).map(i => ({...i,name:i.description || i.name}));
+          records.push({row,ref:row.project_number,status:row.fulfillment_status,items,notes:[row.idea,row.admin_notes,quote?.notes].filter(Boolean).join(' · ')});
+        }
+      } catch (error) { warnings.push('Não foi possível carregar uma encomenda (' + candidate.id + ').'); }
+    }
+    if ((manuals.data || []).length >= 250 || (projects.data || []).length >= 100) warnings.push('A listagem atingiu o limite do CRM; poderão existir registos adicionais.');
+    records.sort((a,b) => (productionDate(a.row)||'9999-12-31').localeCompare(productionDate(b.row)||'9999-12-31') || String(a.row.created_at||'').localeCompare(String(b.row.created_at||'')));
+    const totals = new Map();
+    let units = 0;
+    const rows = records.flatMap(({row,ref,status,items,notes}) => {
+      const lines = items.length ? items : [{name:row.project_type || 'Consultar encomenda',quantity:row.approximate_quantity || '',personalization:null}];
+      return lines.map(item => {
+        const name = item.name || item.description || 'Artigo por identificar';
+        const qty = Number(item.quantity);
+        if (Number.isFinite(qty) && qty > 0) { totals.set(name,(totals.get(name)||0)+qty); units += qty; }
+        return '<tr><td class="check">□</td><td>'+esc(ref)+'<br>'+esc(row.customer_name||'')+'<br><small>'+esc(ORDER_LABELS[status]||status)+'</small></td><td><strong>'+esc(name)+'</strong></td><td>'+esc(item.quantity||'—')+'</td><td>'+personalizationHtml(item.personalization)+(notes?'<p>'+esc(notes)+'</p>':'')+'</td><td>'+esc(productionDate(row)||'Por definir')+'</td></tr>';
+      });
+    }).join('');
+    const summary = [...totals].sort((a,b)=>a[0].localeCompare(b[0],'pt-PT')).map(([name,qty])=>'<li>'+esc(name)+': <strong>'+esc(qty)+'</strong></li>').join('');
+    output.document.open();
+    output.document.write('<!doctype html><html lang="pt"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Love Essences | Lista de produção</title><style>@page{size:A4;margin:12mm}*{box-sizing:border-box}body{font:14px system-ui,sans-serif;color:#30292b;background:#fff;margin:24px auto;padding:0 12px;max-width:1000px}h1{font-size:24px;margin:6px 0}h2{font-size:17px}p{margin:5px 0}button{padding:10px 16px;border:1px solid #bca9a9;border-radius:8px;background:#fff;cursor:pointer}table{width:100%;border-collapse:collapse;font-size:12px;margin:18px 0}th,td{text-align:left;vertical-align:top;padding:8px;border:1px solid #ddd}th{background:#f5eeee}td{overflow-wrap:anywhere}tr{break-inside:avoid}thead{display:table-header-group}.check{font-size:20px}.personalization-field{margin:2px 0}.personalization-field span{display:block;color:#555}.personalization-empty{color:#777}.warning{border:1px solid #b88;padding:8px}ul{padding-left:20px}@media print{body{margin:0;padding:0;max-width:none}button{display:none}h2{break-after:avoid}}</style></head><body><button id="print-production">Imprimir / Guardar PDF</button><p>LOVE ESSENCES</p><h1>Lista de produção</h1><p>'+esc(new Date().toLocaleDateString('pt-PT'))+' · '+records.length+' encomenda(s) · '+units+' unidades quantificadas</p><p>Uso interno. Assinala os artigos produzidos na folha; os estados no CRM não são alterados.</p>'+ (warnings.length?'<p class="warning">'+warnings.map(esc).join('<br>')+'</p>':'')+'<table><thead><tr><th>Feito</th><th>Encomenda / cliente</th><th>Artigo</th><th>Qtd.</th><th>Personalização / notas</th><th>Entrega</th></tr></thead><tbody>'+(rows||'<tr><td colspan="6">Não existem encomendas elegíveis por produzir.</td></tr>')+'</tbody></table><h2>Resumo por artigo</h2><ul>'+(summary||'<li>Sem quantidades disponíveis.</li>')+'</ul></body></html>');
+    output.document.close();
+    output.document.getElementById('print-production').addEventListener('click',()=>output.print());
+  } catch(error) {
+    output.document.body.textContent = 'Não foi possível carregar a lista: '+(error.message || 'Erro desconhecido');
+  } finally { productionButton.disabled = false; }
+});
+
 // Recuperar a sessão apenas depois de os botões e as abas terem eventos associados.
 await restoreAdminSession();
