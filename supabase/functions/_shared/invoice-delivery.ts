@@ -99,13 +99,131 @@ export async function queueInvoice(kind: string, id: string, automatic = false, 
   const { data: job, error: readError } = await client.from('invoice_jobs').select('*').eq('canonical_key', source.canonical).single();
   if (readError) throw readError;
   if ((job.snapshot_hash !== snapshotHash || (!options.prepareOnly && job.send_email !== sendEmail))
-    && !job.provider_id && !job.lease_until && !automatic) {
+    && !job.provider_id && !job.lease_until && !automatic && ['queued','error'].includes(job.status)) {
     const { error: refreshError } = await client.from('invoice_jobs').update({ preview, snapshot_hash: snapshotHash,
       ...(!options.prepareOnly ? { send_email: sendEmail } : {}), status: 'queued', last_error: null,
-      next_attempt_at: new Date().toISOString() }).eq('id', job.id).is('provider_id', null).is('lease_until', null);
+      next_attempt_at: new Date().toISOString() }).eq('id', job.id).is('provider_id', null).is('lease_until', null).in('status', ['queued','error']);
     if (refreshError) throw refreshError;
   }
   return { queued: true, id: job.id };
+}
+
+const batchJobFields = 'id,canonical_key,status,provider_id,document_number,snapshot_hash,send_email,attempts,lease_until';
+function batchJobState(job: any, snapshot?: string) {
+  if (job?.provider_id || job?.document_number || ['issued', 'sent'].includes(job?.status)) return 'issued';
+  if (!job) return 'available';
+  if (job.status === 'queued' && job.send_email === false && job.attempts === 0 && !job.lease_until
+    && (!snapshot || snapshot === job.snapshot_hash)) return 'available';
+  return 'review';
+}
+
+async function batchRows(query: () => any) {
+  const rows = [];
+  for (let from = 0; from < 5000; from += 200) {
+    const { data, error } = await query().order('id').range(from, from + 199);
+    if (error) throw error;
+    rows.push(...(data || []));
+    if ((data || []).length < 200) return rows;
+  }
+  throw new ApiError(422, 'batch_list_limit', 'Há demasiados registos para carregar a lista completa.');
+}
+
+function batchPreview(source: any) {
+  const row = source.record;
+  if (row.is_test || row.stripe_checkout_session_id?.startsWith('cs_test_') ||
+      ['draft','cancelled'].includes(row.order_status || row.fulfillment_status)) {
+    throw new ApiError(409, 'batch_ineligible', 'Esta encomenda não é elegível para faturação.');
+  }
+  let preview;
+  try { preview = invoicePreview(source.kind, row); }
+  catch (error) { throw new ApiError(422, 'invoice_data', error instanceof Error ? error.message : 'Confirma os dados da encomenda.'); }
+  if (!fullyPaid(source.kind, row, preview)) throw new ApiError(409, 'invoice_payment', 'Confirma primeiro o pagamento integral.');
+  return preview;
+}
+
+export async function listInvoiceBatch(client = serviceClient()) {
+  const [settings, orders, projects, jobs] = await Promise.all([
+    invoiceSettings(client),
+    batchRows(() => client.from('orders').select('id,order_number,project_request_id,stripe_checkout_session_id')
+      .eq('is_test', false).eq('payment_status', 'paid').not('order_status', 'in', '(draft,cancelled)')),
+    batchRows(() => client.from('project_requests').select('id,project_number')
+      .eq('payment_needs_confirmation', false).gt('payment_received_amount', 0).not('fulfillment_status', 'in', '(draft,cancelled)')),
+    batchRows(() => client.from('invoice_jobs').select(batchJobFields)),
+  ]);
+  const byKey = new Map(jobs.map(job => [job.canonical_key, job]));
+  const paidProjectIds = new Set(orders.filter(o => !o.stripe_checkout_session_id?.startsWith('cs_test_')).map(o => o.project_request_id).filter(Boolean));
+  const candidates = [
+    ...orders.filter(o => !o.stripe_checkout_session_id?.startsWith('cs_test_')).map(o => ({
+      kind: 'order', id: o.id, key: o.project_request_id ? 'project:' + o.project_request_id : 'order:' + o.id, reference: o.order_number,
+    })),
+    ...projects.filter(p => !paidProjectIds.has(p.id)).map(p => ({ kind: 'project', id: p.id, key: 'project:' + p.id, reference: p.project_number })),
+  ].filter(entry => batchJobState(byKey.get(entry.key)) !== 'issued');
+  const data = [], blocked = [];
+  const seen = new Set<string>();
+  for (let i=0; i<candidates.length; i+=8) {
+    const slice = await Promise.all(candidates.slice(i,i+8).map(async entry => {
+      try {
+        const source = await invoiceRecord(client, entry.kind, entry.id);
+        const preview = batchPreview(source);
+        const snapshot = await sha256(JSON.stringify(preview));
+        const jobState = batchJobState(byKey.get(source.canonical), snapshot);
+        if (jobState === 'issued') return null;
+        if (jobState !== 'available') throw new ApiError(409, 'batch_review', 'O pedido de emissão anterior precisa de revisão individual.');
+        return { row: { kind: source.kind, id: source.record.id, reference: preview.reference, customer: preview.customer.name,
+          amount: preview.total, currency: preview.currency, snapshot }, canonical: source.canonical };
+      } catch (error) {
+        if (!(error instanceof ApiError)) throw error;
+        return { problem: { reference: entry.reference, message: error.message } };
+      }
+    }));
+    for (const result of slice) {
+      if (!result) continue;
+      if ('problem' in result) { blocked.push(result.problem); continue; }
+      if (!seen.has(result.canonical)) { seen.add(result.canonical); data.push(result.row); }
+    }
+  }
+  return { data, blocked, settings: invoiceReadiness(settings) };
+}
+
+export async function issueInvoiceBatchItem(kind: string, id: string, expected: string, actor: string, client = serviceClient()) {
+  const settings = await invoiceSettings(client);
+  if (!invoiceReadiness(settings).ready) throw new ApiError(409, 'configuration', 'Falta concluir a ligação à conta real da Facturalusa.');
+  if (await sha256(Deno.env.get('FACTURALUSA_PRODUCTION_TOKEN')!.trim()) !== settings.production_token_sha256) {
+    throw new ApiError(409, 'configuration', 'Confirma a ligação à subscrição de produção.');
+  }
+  const source = await invoiceRecord(client, kind, id);
+  const preview = batchPreview(source);
+  const snapshot = await sha256(JSON.stringify(preview));
+  if (snapshot !== expected) throw new ApiError(409, 'batch_changed', 'Os dados mudaram. Atualiza a lista e confirma novamente.');
+  const lookup = async () => {
+    const { data, error } = await client.from('invoice_jobs').select(batchJobFields).eq('canonical_key', source.canonical).maybeSingle();
+    if (error) throw error;
+    return data;
+  };
+  let job = await lookup();
+  if (!job) {
+    const { error } = await client.from('invoice_jobs').upsert({ canonical_key: source.canonical, entity_kind: source.kind,
+      entity_id: source.record.id, preview, snapshot_hash: snapshot, status: 'queued', send_email: false },
+      { onConflict: 'canonical_key', ignoreDuplicates: true });
+    if (error) throw error;
+    // Another administrator, automatic worker or browser may have won the unique key.
+    job = await lookup();
+  }
+  if (!job) throw new Error('O pedido de faturação não ficou registado.');
+  const state = batchJobState(job, snapshot);
+  if (state === 'issued') return { status: 'already_issued', number: job.document_number };
+  if (state !== 'available') return { status: 'review', message: 'O pedido anterior já está em processamento ou requer revisão. Não foi repetido.' };
+  const { error: auditError } = await client.from('audit_log').insert({ actor_user_id: actor, action: 'invoice.issue_requested',
+    entity_type: source.kind, entity_id: source.record.id, after_data: { invoice_job: job.id, batch: true } });
+  if (auditError) throw auditError;
+  const result = await processInvoiceJob(job.id, client, { snapshot });
+  if (result.issued) return { status: result.reason === 'already_issued' ? 'already_issued' : 'issued', number: result.number };
+  if (result.reason === 'busy_or_complete') {
+    const latest = await lookup();
+    if (batchJobState(latest, snapshot) === 'issued') return { status: 'already_issued', number: latest.document_number };
+    return { status: 'pending', message: 'Pedido em processamento. Atualiza a lista antes de tentar novamente.' };
+  }
+  return { status: 'review', message: result.message || 'Confirma esta encomenda antes de repetir.' };
 }
 
 export async function prepareHistoricalInvoices(client = serviceClient()) {
@@ -252,7 +370,7 @@ export async function sendInvoiceEmail(job: any, key: string, request = fetch) {
   return sent.id;
 }
 
-export async function processInvoiceJob(id: string, client = serviceClient()) {
+export async function processInvoiceJob(id: string, client = serviceClient(), batch?: { snapshot: string }) {
   const settings = await invoiceSettings(client);
   if (!invoiceReadiness(settings).ready) return { processed: false, reason: 'configuration' };
   const token = Deno.env.get('FACTURALUSA_PRODUCTION_TOKEN')!;
@@ -270,6 +388,14 @@ export async function processInvoiceJob(id: string, client = serviceClient()) {
   };
   let issuanceStarted = false;
   try {
+    if (batch && job.provider_id) {
+      await save({ status: 'issued', lease_until: null, lease_token: null });
+      return { processed: true, reason: 'already_issued', number: job.document_number, issued: true, sent: false };
+    }
+    if (batch && (job.send_email !== false || job.snapshot_hash !== batch.snapshot || job.attempts !== 1)) {
+      await save({ status: 'review', last_error: 'O pedido foi alterado durante a emissão em lote.', lease_until: null, lease_token: null });
+      return { processed: false, reason: 'review', message: 'O pedido mudou durante a emissão. Revê-o individualmente.' };
+    }
     const source = await invoiceRecord(client, job.entity_kind, job.entity_id);
     const current = invoicePreview(source.kind, source.record);
     if (job.send_email !== false) await checkRecipient(settings, current);

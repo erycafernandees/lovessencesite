@@ -1,3 +1,4 @@
+import { setupInvoiceBatch } from './invoice-batch.js?v=20261206-invoice-batch1';
 import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm';
 
 import { setupCrmWorkspace } from './crm-workspace.js?v=20261205-stripe-notifications1';
@@ -365,6 +366,8 @@ async function invoiceApi(body) {
   if (!response.ok) throw new Error(data.message || 'Não foi possível preparar a faturação.');
   return data;
 }
+
+const invoiceBatch = setupInvoiceBatch({ root: document.getElementById('invoice-batch'), call: invoiceApi, money });
 
 document.getElementById('invoice-test-button')?.addEventListener('click', () => {
   openDrawer('<p class="eyebrow">Faturação</p><h2>Modelo aprovado</h2>');
@@ -755,6 +758,7 @@ document.querySelectorAll('.tabs button[data-view]').forEach(button => button.ad
   document.getElementById('admin-checkout-errors-workspace').hidden = !isCheckoutErrors;
   document.getElementById('admin-reviews-workspace').hidden = !isReviews;
   if (isTotals) { loadOrderTotals(); return; }
+  invoiceBatch.close();
   if (isGallery) { loadProductGalleryAdmin(); return; }
   if (isCheckoutErrors) { loadCheckoutErrors(); return; }
   if (isReviews) { reviewsWorkspace.load(); return; }

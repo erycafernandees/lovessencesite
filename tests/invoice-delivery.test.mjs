@@ -210,3 +210,111 @@ test('historical preparation stores download-only delivery even before the live 
   assert.equal(result.queued, true);
   assert.equal(client.calls.find(q => q.operation === 'upsert').values.send_email, false);
 });
+
+test('batch listing is read-only and excludes issued, duplicate and incomplete records', async () => {
+  const other='eeeeeeee-bbbb-cccc-dddd-eeeeeeeeeeee';
+  const incomplete='dddddddd-bbbb-cccc-dddd-eeeeeeeeeeee';
+  const confirmed={ id: fixtureId, order_number:'BATCH-FIXTURE', project_request_id:'project-fixture', payment_status:'paid',
+    order_status:'confirmed', payment_provider:'manual', paid_at:'2026-11-29', manual_received_amount:4500,
+    customer_name:'Cliente fictício', total_amount:4500, order_items:[{name:'Produto',quantity:1,line_amount:4500}] };
+  const client=database(q=>{
+    if(q.table==='admin_users') return {data:{active:true,role:'owner'}};
+    if(q.table==='invoice_settings') return {data:settings};
+    if(q.table==='project_requests') return {data:[{id:'project-fixture'}]};
+    if(q.table==='invoice_jobs') return {data:[{canonical_key:'order:'+other,status:'issued',provider_id:2}]};
+    if(q.table==='orders'){
+      if(!q.filters.some(f=>f[0]==='single')) return {data:[confirmed,{id:other},{...confirmed,id:incomplete,project_request_id:null,order_number:'INCOMPLETE'}]};
+      const id=q.filters.find(f=>f[1]==='id')?.[2];
+      return {data:id===fixtureId?confirmed:{...confirmed,id:incomplete,project_request_id:null,order_number:'INCOMPLETE',manual_received_amount:500}};
+    }
+    throw new Error(q.table);
+  });
+  client.auth={getUser:async()=>({data:{user:{id:'fixture-user'}}})};
+  const {handler}=await loadFunction('facturalusa-api',{client,env});
+  const response=await handler(post({action:'batch-list'},{authorization:auth}));
+  assert.equal(response.status,200);
+  const result=await response.json();
+  assert.equal(result.data.length,1);
+  assert.equal(result.data[0].reference,'BATCH-FIXTURE');
+  assert.equal(result.data[0].amount,4500);
+  assert.match(result.data[0].snapshot,/^[a-f0-9]{64}$/);
+  assert.equal(result.blocked.length,1);
+  assert.equal(client.calls.every(q=>q.operation==='select'),true);
+});
+
+test('batch skips historical documents and ambiguous attempts and rejects changes before writing',async()=>{
+  const record={id:fixtureId,order_number:'BATCH-FIXTURE',payment_status:'paid',order_status:'confirmed',
+    payment_provider:'manual',paid_at:'2026-11-29',manual_received_amount:100,total_amount:100,
+    order_items:[{name:'Produto',quantity:1,line_amount:100}]};
+  const tokenHash=Buffer.from(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(env.FACTURALUSA_PRODUCTION_TOKEN))).toString('hex');
+  const currentSettings={...settings,production_token_sha256:tokenHash};
+  const {invoicePreview}=await import('../supabase/functions/_shared/invoicing.mjs');
+  const snap=Buffer.from(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(JSON.stringify(invoicePreview('order',record))))).toString('hex');
+  let job={provider_id:35,status:'issued',document_number:'FS TEST/35'};
+  const client=database(q=>{
+    if(q.table==='admin_users')return {data:{active:true,role:'owner'}};
+    if(q.table==='invoice_settings')return {data:currentSettings};
+    if(q.table==='orders')return {data:record};
+    if(q.table==='invoice_jobs')return {data:job};
+    throw Error(q.table);
+  });
+  client.auth={getUser:async()=>({data:{user:{id:'fixture-user'}}})};
+  const {handler}=await loadFunction('facturalusa-api',{client,env});
+  const req=(body={})=>handler(post({action:'batch-issue',kind:'order',id:fixtureId,confirmed:true,snapshot:snap,...body},{authorization:auth}));
+  assert.equal((await req({confirmed:false})).status,422);
+  assert.equal((await req({sendEmail:true})).status,422);
+  assert.equal((await req({snapshot:'a'.repeat(64)})).status,409);
+  assert.equal((await (await req()).json()).status,'already_issued');
+  job={id:'fixture-job',status:'review',attempts:1,provider_id:null,send_email:false,snapshot_hash:snap};
+  assert.equal((await (await req()).json()).status,'review');
+  assert.equal(client.calls.every(q=>q.operation==='select'),true);
+});
+
+test('confirmed batch reuses the invoice queue lock and calls the mock Facturalusa only once', async ()=>{
+  const record={id:fixtureId,order_number:'BATCH-FIXTURE',payment_status:'paid',order_status:'confirmed',
+    payment_provider:'manual',paid_at:'2026-11-29',manual_received_amount:100,total_amount:100,
+    order_items:[{name:'Produto',quantity:1,line_amount:100}]};
+  const hash=async s=>Buffer.from(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(s))).toString('hex');
+  const currentSettings={...settings,production_token_sha256:await hash(env.FACTURALUSA_PRODUCTION_TOKEN)};
+  const {invoicePreview}=await import('../supabase/functions/_shared/invoicing.mjs');
+  const snap=await hash(JSON.stringify(invoicePreview('order',record)));
+  let job, sales=0;
+  const client=database(q=>{
+    if(q.table==='admin_users')return {data:{active:true,role:'owner'}};
+    if(q.table==='invoice_settings')return {data:currentSettings};
+    if(q.table==='orders')return {data:record};
+    if(q.table==='audit_log')return {};
+    if(q.table!=='invoice_jobs') throw Error(q.table);
+    if(q.operation==='upsert'){ job ||= {...q.values,id:'job-1',attempts:0}; return {}; }
+    if(q.operation==='update'){
+      if(!q.filters.some(f=>f[0]==='lt')) Object.assign(job,q.values);
+      return {data:{id:'job-1'}};
+    }
+    return {data:job?structuredClone(job):null};
+  });
+  client.rpc=async(name)=>{
+    if(name==='consume_api_rate_limit')return {data:true};
+    assert.equal(name,'claim_invoice_job');
+    if(job.status!=='queued')return {data:null};
+    Object.assign(job,{status:'processing', attempts:1,lease_token:'lease',lease_until:'2099-12-29'});
+    return {data:structuredClone(job)};
+  };
+  client.auth={getUser:async()=>({data:{user:{id:'fixture-user'}}})};
+  const {handler}=await loadFunction('facturalusa-api',{client,env,fetchImplementation:async(url,init)=>{
+    assert.equal(new URL(url).hostname,'facturalusa.pt');
+    const path=new URL(url).pathname.replace('/api/v2','');
+    if(path==='/customers/find')return Response.json({id:1});
+    if(path==='/items/find')return Response.json({id:2,description:'Produto'});
+    if(path==='/sales/summary')return Response.json({grand_total:'1.00'});
+    assert.equal(path,'/sales');sales++;
+    assert.equal(JSON.parse(init.body).force_send_email,false);
+    return Response.json({id:3,status:'Terminado',grand_total:'1.00',document_full_number:'FS TEST/3',url_file:'https://facturalusa.pt/files/test.pdf'});
+  }});
+  const issue=()=>handler(post({action:'batch-issue',kind:'order',id:fixtureId,snapshot:snap,confirmed:true},{authorization:auth}));
+  const attempts=await Promise.all([issue(),issue()]);
+  assert.ok(attempts.every(r=>r.ok));
+  const results=await Promise.all(attempts.map(r=>r.json()));
+  assert.ok(results.some(r=>r.status==='issued'));
+  assert.equal((await (await issue()).json()).status,'already_issued');
+  assert.equal(sales,1);
+});

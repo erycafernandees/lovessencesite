@@ -62,6 +62,31 @@
       <div class="toolbar"><h1>Resumo financeiro das encomendas</h1><button type="button" class="secondary" id="refresh-totals">Atualizar</button></div>
       <p>Valores recebidos separados dos pagamentos pendentes. Cada encomenda personalizada conta uma vez.</p>
       <div class="filters"><label>Período<select id="financial-period"><option value="all">Todo o histórico</option><option value="month">Este mês</option><option value="previous">Mês anterior</option><option value="quarter">Este trimestre</option><option value="year">Este ano</option><option value="previousyear">Ano anterior</option><option value="custom">Período personalizado</option></select></label><div id="financial-custom" hidden><label>Desde<input type="date" id="financial-from"></label><label>Até<input type="date" id="financial-to"></label></div></div><p id="financial-date-note" hidden>Recebido: valores com data de pagamento registada. Pagamentos antigos sem data individual constam apenas no histórico geral; sinais pagos em datas diferentes podem não estar discriminados. A receber: saldo atual das encomendas confirmadas no período.</p><div class="summary-grid" id="order-totals" aria-live="polite"></div>
+      <div id="invoice-batch" class="detail-section">
+        <details class="cleanup-disclosure">
+          <summary>Faturas a emitir</summary>
+          <div class="toolbar">
+            <p data-batch-status role="status" aria-live="polite"></p>
+            <button type="button" class="secondary" data-batch-reload>Atualizar lista</button>
+          </div>
+          <div class="table-card" data-batch-grid hidden>
+            <div class="table-scroll"><table>
+              <thead><tr><th scope="col"><label class="test-select-all"><input type="checkbox" data-batch-all disabled> Selecionar todas</label></th><th scope="col">Encomenda</th><th scope="col">Cliente</th><th scope="col">Total</th></tr></thead>
+              <tbody></tbody>
+            </table></div>
+          </div>
+          <div class="toolbar"><strong data-batch-total aria-live="polite"></strong><button type="button" data-batch-review disabled>Rever emissão</button></div>
+          <section class="detail-section" data-batch-confirmation hidden aria-label="Confirmação da emissão">
+            <h3>Confirmar emissão das faturas</h3>
+            <p data-batch-confirm-text></p>
+            <p>Esta ação emite faturas reais na Facturalusa. Não envia emails às clientes.</p>
+            <button type="button" data-batch-confirm disabled>Confirmar e emitir</button>
+            <button type="button" class="secondary" data-batch-cancel>Cancelar</button>
+          </section>
+          <div data-batch-reports aria-live="polite"></div>
+          <details data-batch-exceptions hidden><summary>Encomendas a rever individualmente</summary><ul data-batch-excluded></ul></details>
+        </details>
+      </div>
     </section>
     <section class="workspace" id="admin-orders-workspace">
       <div class="toolbar">
@@ -224,7 +249,7 @@
     </section>
   </div>
   <script src="/assets/js/commerce-config.js"></script>
-  <script type="module" src="/admin/admin.js?v=20261205-stripe-notifications1"></script>
+  <script type="module" src="/admin/admin.js?v=20261206-invoice-batch1"></script>
 <script>
 document.addEventListener('click',function(e){
   const settings=document.getElementById('admin-settings');

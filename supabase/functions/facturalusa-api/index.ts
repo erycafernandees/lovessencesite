@@ -1,6 +1,6 @@
 import { ApiError, cleanText, corsHeaders, handleError, json, readJson, requireAdmin, serviceClient } from '../_shared/core.ts';
 import { invoicePreview, sandboxInvoice } from '../_shared/invoicing.mjs';
-import { invoiceReadiness, invoiceSettings, invoiceRecord, queueInvoice, processInvoiceJob, fullyPaid, providerPdfUrl, invoicePdfBytes, prepareHistoricalInvoices } from '../_shared/invoice-delivery.ts';
+import { invoiceReadiness, invoiceSettings, invoiceRecord, queueInvoice, processInvoiceJob, fullyPaid, providerPdfUrl, invoicePdfBytes, prepareHistoricalInvoices, listInvoiceBatch, issueInvoiceBatchItem } from '../_shared/invoice-delivery.ts';
 
 Deno.serve(async req => {
   if (req.method === 'OPTIONS') return json(req, {}, 204);
@@ -34,11 +34,18 @@ Deno.serve(async req => {
         throw new ApiError(502, 'facturalusa_test', error instanceof Error ? error.message : 'Não foi possível obter o PDF de teste.');
       }
     }
-    if (!['prepare', 'issue', 'document', 'download'].includes(String(body.action))) throw new ApiError(422, 'action', 'Ação de faturação inválida.');
+    if (body.action === 'batch-list') return json(req, await listInvoiceBatch(client));
+    if (!['prepare', 'issue', 'document', 'download', 'batch-issue'].includes(String(body.action))) throw new ApiError(422, 'action', 'Ação de faturação inválida.');
     const kind = String(body.kind || '');
     if (!['order', 'project'].includes(kind)) throw new ApiError(422, 'kind', 'Tipo de encomenda inválido.');
     const id = cleanText(body.id, 80, true)!;
     if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id)) throw new ApiError(422, 'id', 'Encomenda inválida.');
+    if (body.action === 'batch-issue') {
+      if (body.confirmed !== true || typeof body.snapshot !== 'string' || !/^[a-f0-9]{64}$/.test(body.snapshot) || 'sendEmail' in body) {
+        throw new ApiError(422, 'batch_confirmation', 'Revê e confirma o lote antes de emitir. A emissão em lote não envia emails.');
+      }
+      return json(req, await issueInvoiceBatchItem(kind, id, body.snapshot, admin.userId, client));
+    }
     if (body.action === 'issue') {
       if (body.sendEmail !== undefined && typeof body.sendEmail !== 'boolean') throw new ApiError(422, 'send_email', 'Escolhe se pretendes enviar o email.');
       const queued = await queueInvoice(kind, id, false, client, { sendEmail: body.sendEmail === true });
