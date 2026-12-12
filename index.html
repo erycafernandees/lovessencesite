@@ -6263,48 +6263,6 @@ body.natal26-shop #page-shop .shop-products-grid .natal26-price-hidden {display:
 @media(max-width:360px){#page-shop #natal26-shortcuts .cat-tab{font-size:.63rem;}}
 </style>
 <style>
-.bf-hero { display: none; }
-.bf-day #page-home .bf-hero + .home-hero-photo { display: none !important; }
-.bf-day .bf-hero {
-  position: relative; isolation: isolate; overflow: hidden; display: grid; align-items: center;
-  min-height: clamp(360px, 34vw, 510px); padding: 42px 8vw; background: #f9efe3; color: #43291f;
-}
-.bf-hero::before {
-  content: ""; position: absolute; inset: 0 0 0 25%; z-index: -2;
-  background: url('/assets/hero/black-friday-atelier.webp') no-repeat right 57% / cover;
-}
-.bf-hero::after {
-  content: ""; position: absolute; inset: 0; z-index: -1;
-  background: linear-gradient(90deg,#f9efe3 24%,rgba(249,239,227,.94) 31%,rgba(249,239,227,0) 57%);
-}
-.bf-hero-copy { width: fit-content; }
-.bf-hero-copy p { margin: 0 0 14px; font: 600 .72rem/1.4 var(--sans); letter-spacing: .16em; text-transform: uppercase; }
-.bf-hero-copy h2 { margin: 0; color: inherit; font: 400 clamp(3rem,6vw,6.2rem)/.98 var(--serif); letter-spacing: -.045em; }
-.bf-hero-copy strong { display: block; margin: 6px 0 24px; color: #954e3d; font: 400 clamp(2.8rem,4.7vw,4.8rem)/1 var(--serif); }
-.bf-hero-copy a { display: inline-flex; align-items: center; min-height: 44px; padding: 0 24px; border-radius: 30px;
-  background: #5b352b; color: #fffaf5; font: 600 .85rem/1.3 var(--sans); text-decoration: none; }
-.bf-hero-copy .bf-offer, .bf-hero-copy .bf-date { max-width: 33ch; text-transform: none; letter-spacing: normal; line-height: 1.45; }
-.bf-hero-copy .bf-offer { font-size: 1.02rem; font-weight: 500; margin: 0 0 .45rem; }
-.bf-hero-copy .bf-date { font-size: .86rem; margin: 0 0 1.05rem; }
-.bf-terms { display: none; }
-.bf-day .bf-terms { display: flex; flex-wrap: wrap; justify-content: center; gap: .4rem 1.7rem; padding: 1rem 5vw;
-  background: #fbf6f0; color: #583b30; font: 500 .84rem/1.5 var(--sans); text-align: center; }
-.bf-terms small { flex-basis: 100%; font-size: .76rem; }
-@media(max-width:640px) {
- .bf-day .bf-hero::before { inset: auto 0 0; height: clamp(180px,49vw,250px); }
- .bf-day .bf-hero::after { background: linear-gradient(to bottom,#f9efe3 0%,transparent 40%); inset: auto 0 0; height: clamp(180px,49vw,250px); }
- .bf-day .bf-terms { flex-direction: column; gap: .2rem; }
-}
-.bf-hero-copy a:hover { background: #40251f; }
-@media(max-width:640px) {
-  .bf-day .bf-hero { min-height: 0; padding: 27px 6vw clamp(180px,49vw,250px); }
-  .bf-hero::before { inset: 32% 0 0; background-position: right 61%; }
-  .bf-hero::after { background: linear-gradient(180deg,#f9efe3 22%,rgba(249,239,227,.96) 30%,rgba(249,239,227,0) 54%); }
-  .bf-hero-copy p { margin-bottom: 9px; font-size: .64rem; }
-  .bf-hero-copy h2 { font-size: clamp(2.55rem,10vw,3.65rem); }
-  .bf-hero-copy strong { font-size: 2.6rem; margin: 3px 0 12px; }
-}
-</style><style>
 #happy-giftlist-partner{display:none!important}
 html.happy-giftlist-active body.natal26-shop #page-shop #natal26-related{margin-bottom:0!important;padding-bottom:0!important}
 html.happy-giftlist-active body.natal26-shop #page-shop .shop-grid{padding-bottom:0!important;margin-bottom:0!important}
@@ -9242,7 +9200,7 @@ html.happy-giftlist-active #page-shop #shop-personal-order-cta{padding-top:32px!
 <!-- CART DRAWER -->
 <div class="cart-drawer" id="cart-drawer">
   <div class="cart-header">
-    <h3 class="cart-title">O teu Carrinho</h3>
+    <h3 class="cart-title">O seu Carrinho</h3>
     <button type="button" class="cart-close" onclick="closeCart()" aria-label="Fechar">✕</button>
   </div>
 
@@ -9250,7 +9208,7 @@ html.happy-giftlist-active #page-shop #shop-personal-order-cta{padding-top:32px!
   <div class="cart-empty" id="cart-empty">
     <div class="cart-empty-icon">🛒</div>
     <p class="cart-empty-title">O carrinho está vazio</p>
-    <p class="cart-empty-sub">Adiciona produtos da nossa loja para começar.</p>
+    <p class="cart-empty-sub">Adicione produtos da nossa loja para começar.</p>
     <button type="button" class="btn-primary" style="width:100%;margin-top:1.5rem;" onclick="closeCart();showPage('shop')">Ir para a Loja</button>
   </div>
 
@@ -9296,16 +9254,6 @@ html.happy-giftlist-active #page-shop #shop-personal-order-cta{padding-top:32px!
 <div class="page active" id="page-home">
 
   
-  <section class="bf-hero" aria-labelledby="bf-hero-title">
-    <div class="bf-hero-copy">
-      <p>Exclusivo no site</p>
-      <h2 id="bf-hero-title" lang="en" translate="no" class="notranslate">Black Friday</h2>
-      <strong>−15%</strong>
-      <p class="bf-offer">Na coleção de Natal e nos restantes artigos elegíveis.</p>
-      <p class="bf-date">Só hoje, 27 de novembro, até às 23h59.</p>
-      <a href="/loja/">Ver artigos</a>
-    </div>
-  </section>
   <!-- HERO -->
   <section class="hero-premium home-hero-photo">
     <img class="home-hero-photo-image" src="assets/hero/hero-floral-aboboras.webp" alt="Arranjos florais artesanais e peças decorativas em forma de abóbora Love Essences" loading="eager" fetchpriority="high"/>
@@ -9314,23 +9262,17 @@ html.happy-giftlist-active #page-shop #shop-personal-order-cta{padding-top:32px!
       <div class="hero-premium-copy">
         <p class="hero-premium-eyebrow"><span class="hero-eyebrow-desktop">✦ Sabonetes · Velas · Aromas · Lembranças</span><span class="hero-eyebrow-mobile">Presentes artesanais</span></p>
         <h1 class="hero-premium-title" data-page-heading>Presentes que<br/>ficam na memória.</h1>
-        <p class="hero-premium-text">Feitos à mão, pensados para cada momento.</p>
+        <p class="hero-premium-text">Presentes artesanais, criações perfumadas e lembranças personalizadas para os momentos mais especiais da sua vida.</p>
 
         <div class="hero-premium-actions">
-          <a href="/loja/" id="hero-shop-btn" class="btn-primary" style="text-decoration:none;">Descobrir a Coleção</a>
-          <a href="/sobre-nos/" id="hero-about-btn" class="btn-outline" style="text-decoration:none;">Sobre Nós</a>
+          <a href="/loja/" id="hero-shop-btn" class="btn-primary" style="text-decoration:none;">Descobrir presentes</a>
+          <a href="/categorias/lembrancas-para-eventos/" class="btn-outline" style="text-decoration:none;">Lembranças para eventos</a>
         </div>
 
       </div>
     </div>
   </section>
 
-  <aside class="bf-terms" aria-label="Condições da Black Friday">
-    <span>Desconto automático no carrinho</span>
-    <span>Portes grátis acima de 60 € em Portugal continental</span>
-    <span>Não acumulável com outras promoções</span>
-    <small>Exclui lembranças de eventos e encomendas por orçamento.</small>
-  </aside>
   <section class="mobile-home-benefits" aria-label="Vantagens Love Essences">
     <div class="mobile-home-benefit"><span class="mobile-home-benefit-icon" aria-hidden="true">✋</span><span>Feito à mão</span></div>
     <div class="mobile-home-benefit"><span class="mobile-home-benefit-icon" aria-hidden="true">🎨</span><span>Personalizável</span></div>
@@ -9555,7 +9497,7 @@ html.happy-giftlist-active #page-shop #shop-personal-order-cta{padding-top:32px!
         </div>
         <div class="relative z-10">
           <h3>Presente Romântico</h3>
-          <p class="mt-4 text-sm leading-7">Porque às vezes as palavras não chegam. Deixa o presente falar.</p>
+          <p class="mt-4 text-sm leading-7">Porque às vezes as palavras não chegam. Deixe o presente falar.</p>
           <span class="occasion-link mt-5 inline-block text-[0.78rem] font-bold tracking-wide" onclick="event.stopPropagation(); openOccasion('presente-romantico')">Ver sugestões →</span>
         </div>
       </article>
@@ -9647,8 +9589,8 @@ html.happy-giftlist-active #page-shop #shop-personal-order-cta{padding-top:32px!
         <div class="why-cards">
           <div class="why-card">
             <span class="why-icon">🌿</span>
-            <h4 aria-level="3">100% Natural</h4>
-            <p>Ingredientes selecionados com cuidado para a pele e para o planeta.</p>
+            <h4 aria-level="3">Feito em Portugal</h4>
+            <p>Criações artesanais produzidas em Portugal, com atenção a cada detalhe.</p>
           </div>
           <div class="why-card">
             <span class="why-icon">✋</span>
@@ -10072,7 +10014,7 @@ html.happy-giftlist-active #page-shop #shop-personal-order-cta{padding-top:32px!
       <ol><li><a href="/" onclick="showPage('home'); return false;">Início</a></li><li aria-current="page">Loja</li></ol>
     </nav>
     <h2 class="section-title" id="shop-page-title" data-page-heading>Cada peça é única.<br/><em>Como quem a vai receber.</em></h2>
-    <p id="shop-page-intro">Produtos artesanais feitos com intenção e amor, escolhe o teu presente perfeito.</p>
+    <p id="shop-page-intro">Produtos artesanais feitos com intenção e amor, escolha o seu presente perfeito.</p>
     <div class="category-tabs">
       <button type="button" class="cat-tab christmas-season" data-filter="natal" onclick="filterCategory(this,'natal')">Natal</button>
       <button type="button" class="cat-tab" data-filter="pecas" onclick="filterCategory(this,'pecas')">Coleção Assinatura</button>
@@ -10116,7 +10058,7 @@ html.happy-giftlist-active #page-shop #shop-personal-order-cta{padding-top:32px!
 
     <div class="shop-empty-state" id="shop-empty-state">
       <strong>Ainda não temos sugestões nesta combinação</strong>
-      <p>Podes mudar a categoria, selecionar outra ocasião ou pedir-nos uma encomenda personalizada para criarmos algo pensado exatamente para esse momento.</p>
+      <p>Pode mudar a categoria, selecionar outra ocasião ou pedir-nos uma encomenda personalizada para criarmos algo pensado exatamente para esse momento.</p>
     </div>
 
     <div class="events-discount-note" id="events-discount-note">
@@ -10475,9 +10417,9 @@ html.happy-giftlist-active #page-shop #shop-personal-order-cta{padding-top:32px!
   <!-- Personalização: bloco centrado na coleção Natal e restantes categorias -->
   <section id="shop-personal-order-cta" class="bg-white px-[5vw] py-16 md:px-[8vw]" aria-label="Encomendas personalizadas" style="text-align:center; box-sizing:border-box; width:100%;">
     <div style="width:100%; max-width:760px; margin:0 auto; display:flex; flex-direction:column; align-items:center; justify-content:center; text-align:center;">
-      <p class="section-label" style="text-align:center; width:100%; margin-left:auto; margin-right:auto;">✦ Não encontraste o que procuras?</p>
-      <h2 class="section-title" style="max-width:600px; margin:0 auto 1rem; text-align:center;">Criamos o presente<br/><em>exatamente para ti</em></h2>
-      <p class="section-sub" style="max-width:620px; margin:0 auto 2rem; text-align:center;">Escolhe o aroma, a cor, a mensagem, o tamanho. Fazemos a partir do zero só para ti.</p>
+      <p class="section-label" style="text-align:center; width:100%; margin-left:auto; margin-right:auto;">✦ Não encontrou o que procura?</p>
+      <h2 class="section-title" style="max-width:600px; margin:0 auto 1rem; text-align:center;">Criamos o presente<br/><em>exatamente para si</em></h2>
+      <p class="section-sub" style="max-width:620px; margin:0 auto 2rem; text-align:center;">Escolha o aroma, a cor, a mensagem e o tamanho. Criamos de raiz, especialmente para si.</p>
       <button type="button" class="btn-primary" style="display:block; width:fit-content; max-width:100%; margin:0 auto; align-self:center; text-align:center;" onclick="showPage('contact')">Pedir Encomenda Personalizada</button>
     </div>
   </section>
@@ -10515,14 +10457,14 @@ html.happy-giftlist-active #page-shop #shop-personal-order-cta{padding-top:32px!
 
       <!-- Seletor de tamanho/opção (visível apenas para produtos com múltiplas escolhas) -->
       <div class="pd-section" id="pd-size-section" style="display:none;">
-        <h4 aria-level="2" id="pd-size-title">Escolhe o tamanho</h4>
+        <h4 aria-level="2" id="pd-size-title">Escolha o tamanho</h4>
         <div class="pd-sizes" id="pd-sizes"></div>
       </div>
 
       <!-- Opções de vela para a bola de Natal -->
       <div class="pd-section" id="pd-natal-candle-section" style="display:none;">
         <h4 aria-level="2">Adicionar vela</h4>
-        <label for="pd-natal-candle">Escolhe se queres adicionar uma vela</label>
+        <label for="pd-natal-candle">Escolha se pretende adicionar uma vela</label>
         <select class="pd-natal-select" id="pd-natal-candle" onchange="updateProductPrice()"></select>
         <p class="pd-custom-note" id="pd-natal-candle-note"></p>
       </div>
@@ -10538,41 +10480,41 @@ html.happy-giftlist-active #page-shop #shop-personal-order-cta{padding-top:32px!
 
       <!-- Cor da vela Abóbora e indicação de aromas pendentes -->
       <div class="pd-section" id="pd-natal-color-section" style="display:none;">
-        <h4 aria-level="2">Escolhe a cor</h4>
+        <h4 aria-level="2">Escolha a cor</h4>
         <div class="pd-fabrics" id="pd-natal-colors"></div>
       </div>
       <div class="pd-section" id="pd-natal-note-section" style="display:none;">
-        <h4 aria-level="2">Escolhe a fragrância <span class="pd-required-mark">*</span></h4>
+        <h4 aria-level="2">Escolha a fragrância <span class="pd-required-mark">*</span></h4>
         <div class="pd-soap-fragrance-groups" id="pd-natal-fragrance-groups" role="radiogroup" aria-label="Fragrâncias da coleção Natal" aria-required="true"></div>
-        <p class="pd-custom-note" id="pd-natal-note">Seleciona a fragrância pretendida.</p>
+        <p class="pd-custom-note" id="pd-natal-note">Selecione a fragrância pretendida.</p>
       </div>
 
       <!-- Cor da caixa (visível apenas para produtos com caixas coloridas) -->
       <div class="pd-section" id="pd-box-color-section" style="display:none;">
-        <h4 aria-level="2">Escolhe a cor da caixa</h4>
+        <h4 aria-level="2">Escolha a cor da caixa</h4>
         <div class="pd-fabrics" id="pd-box-colors"></div>
         <p class="pd-custom-note" id="pd-box-color-note"></p>
       </div>
 
       <!-- Cor do ursinho (visível apenas para boxes com ursinho) -->
       <div class="pd-section" id="pd-bear-color-section" style="display:none;">
-        <h4 aria-level="2">Escolhe a cor do ursinho</h4>
+        <h4 aria-level="2">Escolha a cor do ursinho</h4>
         <div class="pd-fabrics" id="pd-bear-colors"></div>
         <p class="pd-custom-note" id="pd-bear-color-note"></p>
       </div>
 
       <!-- Opções de tecido (visível apenas para artigos em tecido) -->
       <div class="pd-section" id="pd-fabric-section" style="display:none;">
-        <h4 aria-level="2" id="pd-fabric-title">Escolhe o tecido</h4>
+        <h4 aria-level="2" id="pd-fabric-title">Escolha o tecido</h4>
         <div class="pd-fabrics" id="pd-fabrics"></div>
         <p class="pd-custom-note" id="pd-fabric-note"></p>
       </div>
 
       <!-- Campo livre de escolha (visível apenas nos produtos que o exigem) -->
       <div class="pd-section" id="pd-free-text-section" style="display:none;">
-        <h4 aria-level="2" id="pd-free-text-title">Escolhe a opção</h4>
+        <h4 aria-level="2" id="pd-free-text-title">Escolha a opção</h4>
         <div class="pd-custom">
-          <label for="pd-free-text" id="pd-free-text-label">Indica a tua escolha</label>
+          <label for="pd-free-text" id="pd-free-text-label">Indique a sua escolha</label>
           <input type="text" id="pd-free-text" maxlength="120"/>
           <p class="pd-custom-note" id="pd-free-text-note"></p>
         </div>
@@ -10653,7 +10595,7 @@ html.happy-giftlist-active #page-shop #shop-personal-order-cta{padding-top:32px!
           </div>
           <p class="pd-custom-note pd-reference-hint">Até 3 ficheiros · JPG, PNG ou PDF · máx. 10 MB cada</p>
         </div>
-        <a class="pd-special-link" href="/contactos/" onclick="showPage('contact'); return false;">Queres uma personalização diferente? Fala connosco</a>
+        <a class="pd-special-link" href="/contactos/" onclick="showPage('contact'); return false;">Pretende uma personalização diferente? Fale connosco</a>
       </div>
 
       <!-- Composição / Detalhes do produto -->
@@ -10674,7 +10616,7 @@ html.happy-giftlist-active #page-shop #shop-personal-order-cta{padding-top:32px!
       </div>
 
       <button type="button" class="pd-cta" id="pd-cta" onclick="handleProductCta()">Encomendar</button>
-      <div class="pd-lead-time pd-lead-time--simple" id="pd-lead-time">📦 Produção: 3–5 dias úteis · 🚚 Entrega: 2 dias úteis após expedição</div>
+      <div class="pd-lead-time pd-lead-time--simple" id="pd-lead-time">📦 Produção habitual: 3–5 dias úteis · 🚚 Transporte estimado: 2 dias úteis após expedição</div>
     </div>
   </div>
 </div>
@@ -10701,7 +10643,7 @@ html.happy-giftlist-active #page-shop #shop-personal-order-cta{padding-top:32px!
       <div class="about-story-sticky">
         <p class="section-label">✦ Como tudo começou</p>
         <h2 class="section-title">Uma marca criada<br/>a partir de <em>sentimentos reais</em></h2>
-        <button type="button" class="btn-primary" style="margin-top: 1.5rem;" onclick="showPage('contact')">Fala Connosco</button>
+        <button type="button" class="btn-primary" style="margin-top: 1.5rem;" onclick="showPage('contact')">Fale Connosco</button>
       </div>
       <div class="story-paragraphs">
         <p>Tudo começou com a frustração de procurar um presente realmente especial e não encontrar. As lojas estavam cheias de objetos bonitos, mas nenhum parecia ter alma. Nenhum parecia dizer: "eu pensei mesmo em ti".</p>
@@ -10961,7 +10903,7 @@ html.happy-giftlist-active #page-shop #shop-personal-order-cta{padding-top:32px!
     </div>
 
     <div class="contact-form">
-      <h3 class="form-title" id="contact-form-title">Conta-nos a tua ideia</h3>
+      <h3 class="form-title" id="contact-form-title">Conte-nos a sua ideia</h3>
       <p class="form-subtitle" id="contact-form-subtitle" hidden></p>
 
       <!-- ✅ Mensagem de sucesso (aparece após envio) -->
@@ -10976,7 +10918,7 @@ html.happy-giftlist-active #page-shop #shop-personal-order-cta{padding-top:32px!
 
         <div class="form-row">
           <div class="form-group">
-            <label>O teu nome</label>
+            <label>O seu nome</label>
             <input type="text" name="nome" placeholder="Ana Silva" required/>
           </div>
           <div class="form-group">
@@ -10991,7 +10933,7 @@ html.happy-giftlist-active #page-shop #shop-personal-order-cta{padding-top:32px!
         <div class="form-group">
           <label>Ocasião</label>
           <select name="ocasiao" id="form-ocasiao" required>
-            <option value="">Seleciona uma ocasião...</option>
+            <option value="">Selecione uma ocasião...</option>
             <option>Casamento</option>
             <option>Batizado</option>
             <option>Aniversário</option>
@@ -11005,7 +10947,7 @@ html.happy-giftlist-active #page-shop #shop-personal-order-cta{padding-top:32px!
         <div class="form-group">
           <label>Tipo de projeto</label>
           <select name="tipo_projeto" required>
-            <option value="">Seleciona o tipo de projeto...</option>
+            <option value="">Selecione o tipo de projeto...</option>
             <option>Lembranças</option>
             <option>Presentes</option>
             <option>Sabonetes</option>
@@ -11034,7 +10976,7 @@ html.happy-giftlist-active #page-shop #shop-personal-order-cta{padding-top:32px!
         </div>
 
         <div class="form-group">
-          <label>Conta-nos a tua ideia</label>
+          <label>Conte-nos a sua ideia</label>
           <textarea name="ideia" required placeholder="Conta-nos o que imaginas, o estilo, as cores e tudo o que consideres importante."></textarea>
         </div>
 
@@ -11099,11 +11041,11 @@ html.happy-giftlist-active #page-shop #shop-personal-order-cta{padding-top:32px!
   <section class="checkout-system-page">
     <div class="checkout-system-card" style="max-width:760px;width:calc(100% - 2rem);padding:1.5rem clamp(1.25rem,3vw,2.2rem);transform:translateY(-95px);">
       <p class="section-label" style="font-size:.68rem;letter-spacing:.22em;">✦ OBRIGADA</p>
-      <h2 data-page-heading style="font-size:clamp(1.45rem,2.6vw,1.85rem);line-height:1.25;font-weight:500;margin:.65rem auto 0;max-width:680px;">Obrigada pela tua encomenda! ♡</h2>
+      <h2 data-page-heading style="font-size:clamp(1.45rem,2.6vw,1.85rem);line-height:1.25;font-weight:500;margin:.65rem auto 0;max-width:680px;">Obrigada pela sua encomenda! ♡</h2>
       <div id="confirmation-success" hidden style="max-width:680px;margin:.85rem auto 0;line-height:1.5;font-size:clamp(.84rem,1.25vw,.94rem);">
-        <p>O teu pagamento foi confirmado com sucesso.</p>
-        <p style="margin-top:.55rem;"><span class="confirmation-single-line">Iremos preparar a tua encomenda com toda a atenção aos detalhes.</span></p>
-        <p style="margin-top:.55rem;">Em breve receberás mais informações sobre o teu pedido.</p>
+        <p>O seu pagamento foi confirmado com sucesso.</p>
+        <p style="margin-top:.55rem;"><span class="confirmation-single-line">Iremos preparar a sua encomenda com toda a atenção aos detalhes.</span></p>
+        <p style="margin-top:.55rem;">Em breve receberá mais informações sobre o seu pedido.</p>
         <p class="section-label" style="margin-top:1.1rem;font-size:.65rem;letter-spacing:.2em;">NÚMERO DA ENCOMENDA</p>
         <p class="checkout-reference" id="confirmation-number" style="color:#6c146a;font-size:clamp(1rem,1.9vw,1.25rem);font-weight:500;letter-spacing:.045em;line-height:1.4;margin:.3rem 0 0;overflow-wrap:anywhere;"></p>
       </div>
@@ -11524,7 +11466,7 @@ html.happy-giftlist-active #page-shop #shop-personal-order-cta{padding-top:32px!
         <form class="newsletter-form" action="https://formspree.io/f/mqegwdkb" method="POST">
           <input type="hidden" name="_subject" value="Nova subscrição newsletter Love Essences" />
           <input type="hidden" name="origem" value="Newsletter footer" />
-          <input type="email" name="email" placeholder="O teu email" aria-label="O teu email" required />
+          <input type="email" name="email" placeholder="O seu email" aria-label="O seu email" required />
           <button type="submit" aria-label="Subscrever newsletter">→</button>
         </form>
       </div>
@@ -11578,7 +11520,7 @@ var I18N_TEXT = {
     "Valores": "Values",
     "Personalização": "Personalisation",
     "Encomenda Personalizada": "Custom Order",
-    "O teu Carrinho": "Your Cart",
+    "O seu Carrinho": "Your Cart",
     "O carrinho está vazio": "Your cart is empty",
     "Adiciona produtos para veres aqui o resumo da tua encomenda.": "Add products to see your order summary here.",
     "Ir para a Loja": "Go to Shop",
@@ -11592,7 +11534,7 @@ var I18N_TEXT = {
     "Não vendemos produtos.": "We don't sell products.",
     "Criamos momentos.": "We create moments.",
     "Cada peça é pensada para ser mais do que um objeto, é um gesto com significado. Sabonetes, velas e aromas que ficam na memória de quem recebe.": "Each piece is designed to be more than an object: it is a meaningful gesture. Soaps, candles and scents that stay in the memory of the person who receives them.",
-    "Descobrir a Coleção": "Discover the Collection",
+    "Descobrir presentes": "Discover the Collection",
     "Feito à Mão": "Handmade",
     "feito à mão": "handmade",
     "Cada peça nasce com detalhe, aroma e intenção.": "Each piece is born with detail, scent and intention.",
@@ -11765,9 +11707,9 @@ var I18N_TEXT = {
     "um abraço": "a hug",
     "um eu-pensei-em-ti completo": "a complete I-thought-of-you",
     "/un": "/unit",
-    "Não encontraste o que procuras?": "Didn't find what you were looking for?",
+    "Não encontrou o que procura?": "Didn't find what you were looking for?",
     "Criamos o presente exatamente para si": "We create the gift exactly for you",
-    "Escolhe o aroma, a cor, a mensagem, o tamanho. Fazemos a partir do zero só para ti.": "Choose the scent, colour, message and size. We create it from scratch just for you.",
+    "Escolha o aroma, a cor, a mensagem e o tamanho. Criamos de raiz, especialmente para si.": "Choose the scent, colour, message and size. We create it from scratch just for you.",
     "Pedir Encomenda Personalizada": "Request Custom Order",
     "Crie o seu kit personalizado": "Create your personalised kit",
     "Descontos disponíveis:": "Available discounts:",
@@ -11809,7 +11751,7 @@ var I18N_TEXT = {
     "Valores": "Valores",
     "Personalização": "Personalización",
     "Encomenda Personalizada": "Pedido Personalizado",
-    "O teu Carrinho": "Tu Carrito",
+    "O seu Carrinho": "Tu Carrito",
     "O carrinho está vazio": "El carrito está vacío",
     "Adiciona produtos para veres aqui o resumo da tua encomenda.": "Añade productos para ver aquí el resumen de tu pedido.",
     "Ir para a Loja": "Ir a la Tienda",
@@ -11823,7 +11765,7 @@ var I18N_TEXT = {
     "Não vendemos produtos.": "No vendemos productos.",
     "Criamos momentos.": "Creamos momentos.",
     "Cada peça é pensada para ser mais do que um objeto, é um gesto com significado. Sabonetes, velas e aromas que ficam na memória de quem recebe.": "Cada pieza está pensada para ser más que un objeto: es un gesto con significado. Jabones, velas y aromas que quedan en la memoria de quien los recibe.",
-    "Descobrir a Coleção": "Descubrir la Colección",
+    "Descobrir presentes": "Descubrir la Colección",
     "Feito à Mão": "Hecho a Mano",
     "feito à mão": "hecho a mano",
     "Cada peça nasce com detalhe, aroma e intenção.": "Cada pieza nace con detalle, aroma e intención.",
@@ -11996,9 +11938,9 @@ var I18N_TEXT = {
     "um abraço": "un abrazo",
     "um eu-pensei-em-ti completo": "un pensé-en-ti completo",
     "/un": "/ud",
-    "Não encontraste o que procuras?": "¿No encontraste lo que buscabas?",
+    "Não encontrou o que procura?": "¿No encontraste lo que buscabas?",
     "Criamos o presente exatamente para si": "Creamos el regalo exactamente para ti",
-    "Escolhe o aroma, a cor, a mensagem, o tamanho. Fazemos a partir do zero só para ti.": "Elige el aroma, el color, el mensaje y el tamaño. Lo hacemos desde cero solo para ti.",
+    "Escolha o aroma, a cor, a mensagem e o tamanho. Criamos de raiz, especialmente para si.": "Elige el aroma, el color, el mensaje y el tamaño. Lo hacemos desde cero solo para ti.",
     "Pedir Encomenda Personalizada": "Pedir Pedido Personalizado",
     "Crie o seu kit personalizado": "Crea tu kit personalizado",
     "Descontos disponíveis:": "Descuentos disponibles:",
@@ -12025,9 +11967,9 @@ var I18N_TEXT = {
 var I18N_EXTRA_TEXT = {
   en: {
     "Love Essences, Presentes que contam histórias": "Love Essences, Gifts that tell stories",
-    "Adiciona produtos da nossa loja para começar.": "Add products from our shop to get started.",
+    "Adicione produtos da nossa loja para começar.": "Add products from our shop to get started.",
     "✦ Portes fixos 5,90 € · Grátis acima de 60 € em Portugal Continental · Feito à mão em Portugal ✦": "✦ Fixed shipping €5.90 · Free over €60 in mainland Portugal · Handmade in Portugal ✦",
-    "📦 Produção: 3–5 dias úteis · 🚚 Entrega: 2 dias úteis após expedição": "📦 Production: 3–5 business days · 🚚 Delivery: 2 business days after dispatch",
+    "📦 Produção habitual: 3–5 dias úteis · 🚚 Transporte estimado: 2 dias úteis após expedição": "📦 Production: 3–5 business days · 🚚 Delivery: 2 business days after dispatch",
     "📦 Produção habitual: 3–5 dias úteis · 🚚 Entrega: 2 dias úteis após expedição": "📦 Usual production: 3–5 business days · 🚚 Delivery: 2 business days after dispatch",
     "Produção habitual": "Usual production",
     "3–5 dias úteis": "3–5 business days",
@@ -12062,7 +12004,7 @@ var I18N_EXTRA_TEXT = {
     "✦ Feito à mão com amor · Portugal": "✦ Handmade with love · Portugal",
     "✦ Sabonetes · Velas · Aromas · Lembranças": "✦ Soaps · Candles · Scents · Keepsakes",
     "ficam na memória.": "stay in the memory.",
-    "Feitos à mão, pensados para cada momento.": "Handmade, created for every moment.",
+    "Presentes artesanais, criações perfumadas e lembranças personalizadas para os momentos mais especiais da sua vida.": "Handmade, created for every moment.",
     "Personalizado para si": "Personalised for you",
     "Não vendemos": "We do not sell",
     "produtos.": "products.",
@@ -12077,7 +12019,7 @@ var I18N_EXTRA_TEXT = {
     "Ver produto": "View product",
     "Personalizar": "Customise",
     "100% Natural": "100% Natural",
-    "Ingredientes selecionados com cuidado para a pele e para o planeta.": "Ingredients carefully chosen for the skin and the planet.",
+    "Criações artesanais produzidas em Portugal, com atenção a cada detalhe.": "Ingredients carefully chosen for the skin and the planet.",
     "Cada peça é única. Não existe linha de produção, existe dedicação.": "Each piece is unique. There is no production line, there is dedication.",
     "Com Mensagem": "With a Message",
     "Pode incluir uma mensagem personalizada em cada encomenda.": "You can include a personalized message with every order.",
@@ -12147,11 +12089,11 @@ var I18N_EXTRA_TEXT = {
     "Pedir Encomenda Especial": "Request a Special Order",
     "Cada peça é única.": "Each piece is unique.",
     "Como quem a vai receber.": "Just like the person receiving it.",
-    "Produtos artesanais feitos com intenção e amor, escolhe o teu presente perfeito.": "Handmade products created with intention and love, choose your perfect gift.",
+    "Produtos artesanais feitos com intenção e amor, escolha o seu presente perfeito.": "Handmade products created with intention and love, choose your perfect gift.",
     "Todas as ocasiões": "All occasions",
     "Ocasião:": "Occasion:",
     "Ainda não temos sugestões nesta combinação": "We do not yet have suggestions for this combination",
-    "Podes mudar a categoria, selecionar outra ocasião ou pedir-nos uma encomenda personalizada para criarmos algo pensado exatamente para esse momento.": "You can change the category, select another occasion or request a custom order so we can create something made exactly for that moment.",
+    "Pode mudar a categoria, selecionar outra ocasião ou pedir-nos uma encomenda personalizada para criarmos algo pensado exatamente para esse momento.": "You can change the category, select another occasion or request a custom order so we can create something made exactly for that moment.",
     "Pode combinar dois ou mais artigos infantis no mesmo kit e beneficiar de desconto. Exemplo: Sopros de Alegria + Pequeno Artista.": "You can combine two or more children's items in the same kit and benefit from a discount. Example: Bubbles of Joy + Little Artist.",
     "Peça artesanal em porcelana, delicada e atemporal. Disponível em três tamanhos, para todas as histórias.": "Handcrafted porcelain piece, delicate and timeless. Available in three sizes, for every story.",
     "Peça artesanal em porcelana, delicada e atemporal. Disponível em três tamanhos. A peça que fala por ti.": "Handcrafted porcelain piece, delicate and timeless. Available in three sizes. The piece that speaks for you.",
@@ -12292,7 +12234,7 @@ var I18N_EXTRA_TEXT = {
     "Uma marca criada": "A brand created",
     "a partir de": "from",
     "sentimentos reais": "real feelings",
-    "Fala Connosco": "Talk to Us",
+    "Fale Connosco": "Talk to Us",
     "Tudo começou com a frustração de procurar um presente realmente especial e não encontrar. As lojas estavam cheias de objetos bonitos, mas nenhum parecia ter alma. Nenhum parecia dizer: \"eu pensei mesmo em ti\".": "It all began with the frustration of looking for a truly special gift and not finding one. Shops were full of beautiful objects, but none seemed to have soul. None seemed to say: \"I really thought of you\".",
     "Foi então que surgiu a ideia: e se criássemos presentes que fossem mais do que objetos? Que fossem experiências sensoriais, que se vissem, que se cheirassem, que se sentissem na pele?": "That was when the idea appeared: what if we created gifts that were more than objects? Sensory experiences to be seen, smelled and felt on the skin?",
     "Os primeiros sabonetes foram feitos na cozinha de casa. A primeira vela, numa tarde chuvosa de novembro. A primeira peça em gesso, numa noite em que o mundo lá fora estava quieto e as mãos precisavam de criar.": "The first soaps were made in a home kitchen. The first candle, on a rainy November afternoon. The first plaster piece, on a night when the outside world was quiet and the hands needed to create.",
@@ -12323,7 +12265,7 @@ var I18N_EXTRA_TEXT = {
     "Porque cada data especial merece um gesto que esteja à sua altura.": "Because every special date deserves a gesture that rises to the occasion.",
     "para oferecer": "to offer",
     "Para celebrar quem amamos com algo tão único quanto eles.": "To celebrate those we love with something as unique as they are.",
-    "Porque às vezes as palavras não chegam. Deixa o presente falar.": "Because sometimes words are not enough. Let the gift speak.",
+    "Porque às vezes as palavras não chegam. Deixe o presente falar.": "Because sometimes words are not enough. Let the gift speak.",
     "Aquele gesto inesperado que diz tudo sem precisar de motivo.": "That unexpected gesture that says everything without needing a reason.",
     "celebração": "celebration",
     "Lembranças delicadas para quem celebra convosco esses momentos únicos.": "Delicate favours for those who celebrate these unique moments with you.",
@@ -12365,7 +12307,7 @@ var I18N_EXTRA_TEXT = {
     "Pedido enviado com sucesso!": "Request sent successfully!",
     "Obrigada pelo teu contacto. Entraremos em contacto em menos de 24 horas 💌": "Thank you for contacting us. We will get back to you in less than 24 hours 💌",
     "Novo Pedido": "New Request",
-    "O teu nome": "Your name",
+    "O seu nome": "Your name",
     "Qual é a ocasião?": "What is the occasion?",
     "Seleciona uma ocasião...": "Select an occasion...",
     "Aniversário": "Birthday",
@@ -12464,9 +12406,9 @@ var I18N_EXTRA_TEXT = {
   },
   es: {
     "Love Essences, Presentes que contam histórias": "Love Essences, Regalos que cuentan historias",
-    "Adiciona produtos da nossa loja para começar.": "Añade productos de nuestra tienda para empezar.",
+    "Adicione produtos da nossa loja para começar.": "Añade productos de nuestra tienda para empezar.",
     "✦ Portes fixos 5,90 € · Grátis acima de 60 € em Portugal Continental · Feito à mão em Portugal ✦": "✦ Envío fijo 5,90 € · Gratis a partir de 60 € en Portugal continental · Hecho a mano en Portugal ✦",
-    "📦 Produção: 3–5 dias úteis · 🚚 Entrega: 2 dias úteis após expedição": "📦 Producción: 3–5 días laborables · 🚚 Entrega: 2 días laborables después de la expedición",
+    "📦 Produção habitual: 3–5 dias úteis · 🚚 Transporte estimado: 2 dias úteis após expedição": "📦 Producción: 3–5 días laborables · 🚚 Entrega: 2 días laborables después de la expedición",
     "📦 Produção habitual: 3–5 dias úteis · 🚚 Entrega: 2 dias úteis após expedição": "📦 Producción habitual: 3–5 días laborables · 🚚 Entrega: 2 días laborables después de la expedición",
     "Produção habitual": "Producción habitual",
     "3–5 dias úteis": "3–5 días laborables",
@@ -12501,7 +12443,7 @@ var I18N_EXTRA_TEXT = {
     "✦ Feito à mão com amor · Portugal": "✦ Hecho a mano con amor · Portugal",
     "✦ Sabonetes · Velas · Aromas · Lembranças": "✦ Jabones · Velas · Aromas · Recuerdos",
     "ficam na memória.": "permanecen en la memoria.",
-    "Feitos à mão, pensados para cada momento.": "Hechos a mano, pensados para cada momento.",
+    "Presentes artesanais, criações perfumadas e lembranças personalizadas para os momentos mais especiais da sua vida.": "Hechos a mano, pensados para cada momento.",
     "Personalizado para si": "Personalizado para ti",
     "Não vendemos": "No vendemos",
     "produtos.": "productos.",
@@ -12516,7 +12458,7 @@ var I18N_EXTRA_TEXT = {
     "Ver produto": "Ver producto",
     "Personalizar": "Personalizar",
     "100% Natural": "100% Natural",
-    "Ingredientes selecionados com cuidado para a pele e para o planeta.": "Ingredientes seleccionados con cuidado para la piel y para el planeta.",
+    "Criações artesanais produzidas em Portugal, com atenção a cada detalhe.": "Ingredientes seleccionados con cuidado para la piel y para el planeta.",
     "Cada peça é única. Não existe linha de produção, existe dedicação.": "Cada pieza es única. No existe línea de producción, existe dedicación.",
     "Com Mensagem": "Con Mensaje",
     "Pode incluir uma mensagem personalizada em cada encomenda.": "Puedes incluir un mensaje personalizado en cada pedido.",
@@ -12586,11 +12528,11 @@ var I18N_EXTRA_TEXT = {
     "Pedir Encomenda Especial": "Pedir Pedido Especial",
     "Cada peça é única.": "Cada pieza es única.",
     "Como quem a vai receber.": "Como quien la va a recibir.",
-    "Produtos artesanais feitos com intenção e amor, escolhe o teu presente perfeito.": "Productos artesanales hechos con intención y amor, elige tu regalo perfecto.",
+    "Produtos artesanais feitos com intenção e amor, escolha o seu presente perfeito.": "Productos artesanales hechos con intención y amor, elige tu regalo perfecto.",
     "Todas as ocasiões": "Todas las ocasiones",
     "Ocasião:": "Ocasión:",
     "Ainda não temos sugestões nesta combinação": "Aún no tenemos sugerencias para esta combinación",
-    "Podes mudar a categoria, selecionar outra ocasião ou pedir-nos uma encomenda personalizada para criarmos algo pensado exatamente para esse momento.": "Puedes cambiar la categoría, seleccionar otra ocasión o pedirnos un encargo personalizado para crear algo pensado exactamente para ese momento.",
+    "Pode mudar a categoria, selecionar outra ocasião ou pedir-nos uma encomenda personalizada para criarmos algo pensado exatamente para esse momento.": "Puedes cambiar la categoría, seleccionar otra ocasión o pedirnos un encargo personalizado para crear algo pensado exactamente para ese momento.",
     "Pode combinar dois ou mais artigos infantis no mesmo kit e beneficiar de desconto. Exemplo: Sopros de Alegria + Pequeno Artista.": "Puedes combinar dos o más artículos infantiles en el mismo kit y beneficiarte de descuento. Ejemplo: Soplos de Alegría + Pequeño Artista.",
     "Peça artesanal em porcelana, delicada e atemporal. Disponível em três tamanhos, para todas as histórias.": "Pieza artesanal en porcelana, delicada y atemporal. Disponible en tres tamaños, para todas las historias.",
     "Peça artesanal em porcelana, delicada e atemporal. Disponível em três tamanhos. A peça que fala por ti.": "Pieza artesanal en porcelana, delicada y atemporal. Disponible en tres tamaños. La pieza que habla por ti.",
@@ -12731,7 +12673,7 @@ var I18N_EXTRA_TEXT = {
     "Uma marca criada": "Una marca creada",
     "a partir de": "a partir de",
     "sentimentos reais": "sentimientos reales",
-    "Fala Connosco": "Habla con Nosotros",
+    "Fale Connosco": "Habla con Nosotros",
     "Tudo começou com a frustração de procurar um presente realmente especial e não encontrar. As lojas estavam cheias de objetos bonitos, mas nenhum parecia ter alma. Nenhum parecia dizer: \"eu pensei mesmo em ti\".": "Todo empezó con la frustración de buscar un regalo realmente especial y no encontrarlo. Las tiendas estaban llenas de objetos bonitos, pero ninguno parecía tener alma. Ninguno parecía decir: \"realmente pensé en ti\".",
     "Foi então que surgiu a ideia: e se criássemos presentes que fossem mais do que objetos? Que fossem experiências sensoriais, que se vissem, que se cheirassem, que se sentissem na pele?": "Entonces surgió la idea: ¿y si creáramos regalos que fueran más que objetos? Experiencias sensoriales que se vieran, se olieran y se sintieran en la piel.",
     "Os primeiros sabonetes foram feitos na cozinha de casa. A primeira vela, numa tarde chuvosa de novembro. A primeira peça em gesso, numa noite em que o mundo lá fora estava quieto e as mãos precisavam de criar.": "Los primeros jabones se hicieron en la cocina de casa. La primera vela, en una tarde lluviosa de noviembre. La primera pieza en yeso, en una noche en la que el mundo fuera estaba quieto y las manos necesitaban crear.",
@@ -12762,7 +12704,7 @@ var I18N_EXTRA_TEXT = {
     "Porque cada data especial merece um gesto que esteja à sua altura.": "Porque cada fecha especial merece un gesto a su altura.",
     "para oferecer": "para regalar",
     "Para celebrar quem amamos com algo tão único quanto eles.": "Para celebrar a quienes amamos con algo tan único como ellos.",
-    "Porque às vezes as palavras não chegam. Deixa o presente falar.": "Porque a veces las palabras no alcanzan. Deja que el regalo hable.",
+    "Porque às vezes as palavras não chegam. Deixe o presente falar.": "Porque a veces las palabras no alcanzan. Deja que el regalo hable.",
     "Aquele gesto inesperado que diz tudo sem precisar de motivo.": "Ese gesto inesperado que lo dice todo sin necesitar motivo.",
     "celebração": "celebración",
     "Lembranças delicadas para quem celebra convosco esses momentos únicos.": "Detalles delicados para quienes celebran con vosotros esos momentos únicos.",
@@ -12804,7 +12746,7 @@ var I18N_EXTRA_TEXT = {
     "Pedido enviado com sucesso!": "¡Solicitud enviada con éxito!",
     "Obrigada pelo teu contacto. Entraremos em contacto em menos de 24 horas 💌": "Gracias por tu contacto. Nos pondremos en contacto en menos de 24 horas 💌",
     "Novo Pedido": "Nuevo Pedido",
-    "O teu nome": "Tu nombre",
+    "O seu nome": "Tu nombre",
     "Qual é a ocasião?": "¿Cuál es la ocasión?",
     "Seleciona uma ocasião...": "Selecciona una ocasión...",
     "Aniversário": "Cumpleaños",
@@ -13152,25 +13094,25 @@ var I18N_AUDIT_TEXT = {
     "Tema · Nome · Data": "Theme · Name · Date",
     "Tema · Nome · Data · Formato sujeito a disponibilidade": "Theme · Name · Date · Shape subject to availability",
     "Infantil": "For children",
-    "Não encontraste o que procuras?": "Can't find what you're looking for?",
+    "Não encontrou o que procura?": "Can't find what you're looking for?",
     "Criamos o presente": "We create the gift",
     "exatamente para ti": "especially for you",
     "Adicionar vela": "Add a candle",
-    "Escolhe se queres adicionar uma vela": "Choose whether to add a candle",
+    "Escolha se pretende adicionar uma vela": "Choose whether to add a candle",
     "Acabamento": "Finish",
     "Detalhes em dourado (+2€)": "Gold details (+€2)",
     "Escolhe a cor": "Choose the colour",
     "Escolhe a fragrância": "Choose the fragrance",
-    "Seleciona a fragrância pretendida.": "Select your preferred fragrance.",
-    "Indica a tua escolha": "Enter your choice",
+    "Selecione a fragrância pretendida.": "Select your preferred fragrance.",
+    "Indique a sua escolha": "Enter your choice",
     "Adicionar cartão": "Add a card",
     "Imagem de referência": "Reference image",
     "(opcional)": "(optional)",
     "Adicionar referência": "Add a reference",
     "Nenhum ficheiro selecionado": "No file selected",
     "Até 3 ficheiros · JPG, PNG ou PDF · máx. 10 MB cada": "Up to 3 files · JPG, PNG or PDF · max. 10 MB each",
-    "Queres uma personalização diferente? Fala connosco": "Want a different customisation? Contact us",
-    "Conta-nos a tua ideia": "Tell us your idea",
+    "Pretende uma personalização diferente? Fale connosco": "Want a different customisation? Contact us",
+    "Conte-nos a sua ideia": "Tell us your idea",
     "Telefone / WhatsApp": "Phone / WhatsApp",
     "Empresa": "Company",
     "Tipo de projeto": "Project type",
@@ -13196,10 +13138,10 @@ var I18N_AUDIT_TEXT = {
     "Li os detalhes e aprovo esta proposta. Ao continuar, serei encaminhada para o checkout Stripe para efetuar o pagamento.": "I have read the details and approve this proposal. Continuing will take me to Stripe checkout to pay.",
     "Aprovar e avançar para pagamento": "Approve and proceed to payment",
     "OBRIGADA": "THANK YOU",
-    "Obrigada pela tua encomenda! ♡": "Thank you for your order! ♡",
-    "O teu pagamento foi confirmado com sucesso.": "Your payment has been confirmed.",
-    "Iremos preparar a tua encomenda com toda a atenção aos detalhes.": "We will prepare your order with care and attention to every detail.",
-    "Em breve receberás mais informações sobre o teu pedido.": "You will receive more information about your order soon.",
+    "Obrigada pela sua encomenda! ♡": "Thank you for your order! ♡",
+    "O seu pagamento foi confirmado com sucesso.": "Your payment has been confirmed.",
+    "Iremos preparar a sua encomenda com toda a atenção aos detalhes.": "We will prepare your order with care and attention to every detail.",
+    "Em breve receberá mais informações sobre o seu pedido.": "You will receive more information about your order soon.",
     "NÚMERO DA ENCOMENDA": "ORDER NUMBER",
     "A confirmar o pagamento…": "Confirming payment…",
     "Continuar a explorar": "Keep exploring",
@@ -13511,25 +13453,25 @@ var I18N_AUDIT_TEXT = {
     "Tema · Nome · Data": "Tema · Nombre · Fecha",
     "Tema · Nome · Data · Formato sujeito a disponibilidade": "Tema · Nombre · Fecha · Forma sujeta a disponibilidad",
     "Infantil": "Infantil",
-    "Não encontraste o que procuras?": "¿No encuentras lo que buscas?",
+    "Não encontrou o que procura?": "¿No encuentras lo que buscas?",
     "Criamos o presente": "Creamos el regalo",
     "exatamente para ti": "exactamente para ti",
     "Adicionar vela": "Añadir vela",
-    "Escolhe se queres adicionar uma vela": "Elige si quieres añadir una vela",
+    "Escolha se pretende adicionar uma vela": "Elige si quieres añadir una vela",
     "Acabamento": "Acabado",
     "Detalhes em dourado (+2€)": "Detalles dorados (+2€)",
     "Escolhe a cor": "Elige el color",
     "Escolhe a fragrância": "Elige la fragancia",
-    "Seleciona a fragrância pretendida.": "Selecciona la fragancia deseada.",
-    "Indica a tua escolha": "Indica tu elección",
+    "Selecione a fragrância pretendida.": "Selecciona la fragancia deseada.",
+    "Indique a sua escolha": "Indica tu elección",
     "Adicionar cartão": "Añadir tarjeta",
     "Imagem de referência": "Imagen de referencia",
     "(opcional)": "(opcional)",
     "Adicionar referência": "Añadir referencia",
     "Nenhum ficheiro selecionado": "Ningún archivo seleccionado",
     "Até 3 ficheiros · JPG, PNG ou PDF · máx. 10 MB cada": "Hasta 3 archivos · JPG, PNG o PDF · máx. 10 MB cada uno",
-    "Queres uma personalização diferente? Fala connosco": "¿Quieres una personalización diferente? Contacta con nosotros",
-    "Conta-nos a tua ideia": "Cuéntanos tu idea",
+    "Pretende uma personalização diferente? Fale connosco": "¿Quieres una personalización diferente? Contacta con nosotros",
+    "Conte-nos a sua ideia": "Cuéntanos tu idea",
     "Telefone / WhatsApp": "Teléfono / WhatsApp",
     "Empresa": "Empresa",
     "Tipo de projeto": "Tipo de proyecto",
@@ -13555,10 +13497,10 @@ var I18N_AUDIT_TEXT = {
     "Li os detalhes e aprovo esta proposta. Ao continuar, serei encaminhada para o checkout Stripe para efetuar o pagamento.": "He leído los detalles y apruebo esta propuesta. Al continuar, accederé al checkout de Stripe para realizar el pago.",
     "Aprovar e avançar para pagamento": "Aprobar y proceder al pago",
     "OBRIGADA": "GRACIAS",
-    "Obrigada pela tua encomenda! ♡": "¡Gracias por tu pedido! ♡",
-    "O teu pagamento foi confirmado com sucesso.": "Tu pago se ha confirmado correctamente.",
-    "Iremos preparar a tua encomenda com toda a atenção aos detalhes.": "Prepararemos tu pedido cuidando todos los detalles.",
-    "Em breve receberás mais informações sobre o teu pedido.": "Pronto recibirás más información sobre tu pedido.",
+    "Obrigada pela sua encomenda! ♡": "¡Gracias por tu pedido! ♡",
+    "O seu pagamento foi confirmado com sucesso.": "Tu pago se ha confirmado correctamente.",
+    "Iremos preparar a sua encomenda com toda a atenção aos detalhes.": "Prepararemos tu pedido cuidando todos los detalles.",
+    "Em breve receberá mais informações sobre o seu pedido.": "Pronto recibirás más información sobre tu pedido.",
     "NÚMERO DA ENCOMENDA": "NÚMERO DE PEDIDO",
     "A confirmar o pagamento…": "Confirmando el pago…",
     "Continuar a explorar": "Seguir explorando",
@@ -14107,7 +14049,7 @@ var LOVE_STATIC_SEO = {
   },
   contact: {
     title: 'Projetos Totalmente Personalizados | Love Essences',
-    description: 'Conta-nos a tua ideia para criarmos lembranças e presentes totalmente personalizados, com proposta e orçamento à tua medida.'
+    description: 'Conte-nos a sua ideia para criarmos lembranças e presentes totalmente personalizados, com proposta e orçamento à tua medida.'
   },
   checkout: {
     title: 'Checkout Seguro | Love Essences',
@@ -14641,7 +14583,7 @@ function updateRouteContent(state) {
   if (shopIntro && state.page === 'shop') {
     shopIntro.textContent = commercialContent && commercialContent.intro
       ? commercialContent.intro
-      : 'Produtos artesanais feitos com intenção e amor, escolhe o teu presente perfeito.';
+      : 'Produtos artesanais feitos com intenção e amor, escolha o seu presente perfeito.';
   }
   if (shopBreadcrumb && state.page === 'shop') {
     var list = shopBreadcrumb.querySelector('ol');
@@ -15845,7 +15787,7 @@ function openProduct(productId, options) {
       var leadOverview = document.createElement('div');
       leadOverview.className = 'pd-lead-time-overview';
       leadOverview.appendChild(createLeadTimeStep('box', 'Produção habitual', '3–5 dias úteis'));
-      leadOverview.appendChild(createLeadTimeStep('truck', 'Entrega', '2 dias úteis após expedição'));
+      leadOverview.appendChild(createLeadTimeStep('truck', 'Transporte estimado', '2 dias úteis após expedição'));
       leadTimeEl.appendChild(leadOverview);
 
       var leadDetail = document.createElement('div');
@@ -15865,7 +15807,7 @@ function openProduct(productId, options) {
       leadTimeEl.appendChild(leadRecommendation);
     } else {
       var leadPrimary = document.createElement('span');
-      leadPrimary.textContent = '📦 Produção: 3–5 dias úteis · 🚚 Entrega: 2 dias úteis após expedição';
+      leadPrimary.textContent = '📦 Produção habitual: 3–5 dias úteis · 🚚 Transporte estimado: 2 dias úteis após expedição';
       leadTimeEl.appendChild(leadPrimary);
     }
     applyLanguage(leadTimeEl);
@@ -16184,7 +16126,7 @@ function renderProductFreeTextOption(p) {
 
   section.style.display = '';
   if (title) title.textContent = p.freeTextOption.title || 'Escolhe a opção';
-  if (label) label.textContent = p.freeTextOption.label || p.freeTextOption.title || 'Indica a tua escolha';
+  if (label) label.textContent = p.freeTextOption.label || p.freeTextOption.title || 'Indique a sua escolha';
   input.placeholder = p.freeTextOption.placeholder || '';
   input.maxLength = p.freeTextOption.maxLength || 120;
   input.required = Boolean(p.freeTextOption.required);
@@ -17458,7 +17400,7 @@ function resetForm() {
   success.style.display = 'none';
   btn.disabled = false;
   btn.textContent = 'Enviar Pedido →';
-  if (title) title.textContent = 'Conta-nos a tua ideia';
+  if (title) title.textContent = 'Conte-nos a sua ideia';
   if (subtitle) {
     subtitle.textContent = '';
     subtitle.hidden = true;
@@ -18795,20 +18737,21 @@ renderCart();
    var text=document.getElementById("natal26-deadline");
    if(text){
      text.textContent=day<=20261212
-      ?"Encomenda até 12 de dezembro para receber antes do Natal, sujeito aos prazos dos CTT."
-      :"Para receber antes do Natal, confirma connosco os prazos de produção e de entrega.";
+      ?"Encomendas personalizadas de Natal até 12 de dezembro. Entrega sujeita aos prazos dos CTT."
+      :"As encomendas personalizadas de Natal estão encerradas. Descubra os artigos disponíveis no nosso Instagram.";
+      if(day>20261212){var instagramLink=document.createElement("a");instagramLink.href="https://www.instagram.com/lovessences.art/";instagramLink.target="_blank";instagramLink.rel="noopener noreferrer";instagramLink.textContent=" Descobrir no Instagram";text.appendChild(instagramLink);}
    }
    var companyText=document.getElementById("natal26-business-deadline");
    if(companyText)companyText.textContent=day<=20261130
-     ?"Pede o teu orçamento até 30 de novembro."
-     :"Contacta-nos para confirmar a disponibilidade.";
+     ?"Peça o seu orçamento até 30 de novembro."
+     :"Contacte-nos para confirmar a disponibilidade.";
    var spans=document.querySelectorAll("#announce-bar .announce-track span");
    spans.forEach(function(el){
      if(!originalAnnouncement.has(el))originalAnnouncement.set(el,el.textContent);
      el.textContent=blackFridayActive() ? "BLACK FRIDAY · −15% · Exclusivo no site · Hoje até às 23h59" : inSeason()
        ?(day<=20261212
          ?"Natal 2026   Encomendas até 12 de dezembro   Entrega sujeita aos prazos dos CTT   Portes grátis acima de 60 €"
-         :"Natal 2026   Consulta os prazos de entrega antes de encomendar   Portes grátis acima de 60 €")
+         :"Natal 2026 · Encomendas personalizadas encerradas · Consulte os artigos disponíveis no Instagram · Portes grátis acima de 60 €")
        :originalAnnouncement.get(el);
    });
    var originalTabs=document.querySelector("#page-shop .shop-hero>.category-tabs");
