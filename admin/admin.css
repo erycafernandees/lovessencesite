@@ -413,7 +413,23 @@
 #promotion-form .check-label {display:flex;align-items:center;gap:.6rem}
 #promotion-form .check-label input {width:auto;margin:0}
 #promotion-feedback {color:var(--deep);margin:.2rem 0}
+@media(max-width:760px){
+  :is(#admin-totals-workspace,#admin-reviews-workspace,#admin-promotions-workspace) > .toolbar {
+    flex-wrap:wrap;
+    justify-content:center;
+  }
+  :is(#admin-totals-workspace,#admin-reviews-workspace,#admin-promotions-workspace) > .toolbar > :first-child {
+    flex-basis:100%;
+    text-align:center;
+  }
+  #admin-totals-workspace #refresh-totals,
+  #admin-reviews-workspace #reviews-new-link {margin-left:0}
+}
 @media(max-width:650px){
+  .promotions-workspace table {min-width:0}
+  .promotions-workspace td,
+  .promotions-workspace td :is(small,button,.badge) {font-size:.8125rem;line-height:1.4}
+  .promotions-workspace td .badge {justify-self:start}
   #promotion-form {grid-template-columns:1fr}
   .promotion-toolbar-actions {justify-content:center;width:100%}
   .promotions-workspace thead {display:none}
