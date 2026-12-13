@@ -13,7 +13,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com"/>
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin/>
   <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@400&family=Quicksand:wght@400;500;600&display=swap" rel="stylesheet"/>
-  <link rel="stylesheet" href="/admin/admin.css?v=20261130-codes1"/>
+  <link rel="stylesheet" href="/admin/admin.css?v=20261213-ctt-sync"/>
 </head>
 <body>
   <main class="auth-shell" id="auth-shell">
@@ -58,6 +58,7 @@
       <button data-view="gallery">Conteúdos</button>
       <button data-view="checkout-errors" hidden>Falhas no checkout</button>
     </nav>
+    <p id="ctt-sync-feedback" class="ctt-sync-feedback" role="status" aria-live="polite" hidden></p>
     <section class="workspace" id="admin-totals-workspace" hidden>
       <div class="toolbar"><h1>Resumo financeiro das encomendas</h1><button type="button" class="secondary" id="refresh-totals">Atualizar</button></div>
       <p>Valores recebidos separados dos pagamentos pendentes. Cada encomenda personalizada conta uma vez.</p>
@@ -249,7 +250,7 @@
     </section>
   </div>
   <script src="/assets/js/commerce-config.js"></script>
-  <script type="module" src="/admin/admin.js?v=20261206-invoice-batch1"></script>
+  <script type="module" src="/admin/admin.js?v=20261213-ctt-sync"></script>
 <script>
 document.addEventListener('click',function(e){
   const settings=document.getElementById('admin-settings');

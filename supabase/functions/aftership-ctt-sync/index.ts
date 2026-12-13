@@ -1,13 +1,17 @@
 import { handleError, requireAdmin, serviceClient } from "../_shared/core.ts";
 const cors={"Access-Control-Allow-Origin":"https://love-essences.pt","Access-Control-Allow-Headers":"authorization, apikey, content-type, x-client-info","Access-Control-Allow-Methods":"POST, OPTIONS","Vary":"Origin"};
 const output=(status:number,data:unknown)=>Response.json(data,{status,headers:{"Cache-Control":"no-store",...cors}});
+function providerIssue(details:string){
+ if(/upgrade|premium|pro plan|plan.*api/i.test(details))return {code:"aftership_plan_required",message:"A atualização automática dos CTT está indisponível: o plano atual da AfterShip não inclui acesso à API. Consulta o estado em «Ver nos CTT» na encomenda."};
+ return {code:"aftership_unavailable",message:"Não foi possível atualizar todos os envios CTT. Os estados apresentados podem estar desatualizados. Consulta o rastreio em «Ver nos CTT» na encomenda."};
+}
 Deno.serve(async(req:Request)=>{
  if(req.method==="OPTIONS")return new Response(null,{status:204,headers:cors});
  if(req.method!=="POST")return output(405,{error:"method_not_allowed"});
  try { await requireAdmin(req,["owner","manager"]); } catch(error) { return handleError(req,error); }
  const db=serviceClient();
  const apiKey=Deno.env.get("AFTERSHIP_API_KEY");
- if(!apiKey)return output(503,{error:"aftership_api_key_missing"});
+ if(!apiKey)return output(503,{error:"aftership_api_key_missing",message:"A atualização automática dos CTT não está configurada. Consulta o rastreio em «Ver nos CTT» na encomenda."});
  const sources=[
   {table:"orders",column:"order_status",kind:"order"},
   {table:"project_requests",column:"fulfillment_status",kind:"project"}
@@ -15,8 +19,10 @@ Deno.serve(async(req:Request)=>{
  const invalidCodes:string[]=[];
  const candidates: {kind:string,id:string,number:string,code:string}[]=[];
  for(const source of sources){
-   const result=await db.from(source.table).select(source.kind==="order"?"id,order_number,delivery_tracking_code":"id,project_number,delivery_tracking_code")
+   let query=db.from(source.table).select(source.kind==="order"?"id,order_number,delivery_tracking_code":"id,project_number,delivery_tracking_code")
      .eq("delivery_method","ctt").eq(source.column,"shipped").not("delivery_tracking_code","is",null).limit(100);
+   if(source.kind==="order")query=query.eq("is_test",false);
+   const result=await query;
    if(result.error)return output(500,{error:"unable_to_load_shipments"});
    for(const row of (result.data||[]) as any[]){
      const code=String(row.delivery_tracking_code||"").toUpperCase().trim();
@@ -25,16 +31,17 @@ Deno.serve(async(req:Request)=>{
    }
  }
  const {data:registered,error:registeredError}=await db.from("ctt_tracking_registration")
-   .select("kind,entity_id,tracking_code,registration_state,last_attempt_at,attempt_count,aftership_id").limit(1000);
+   .select("kind,entity_id,tracking_code,registration_state,last_attempt_at,attempt_count,aftership_id,error_details").limit(1000);
  if(registeredError)return output(500,{error:"unable_to_load_registrations"});
  const map=new Map((registered||[]).map((x:any)=>[x.kind+":"+x.entity_id,x]));
  let added=0,existing=0,errors=0,skipped=0,refreshed=0;
+ let issue:ReturnType<typeof providerIssue>|null=null;
  for(const candidate of candidates){
   const last:any=map.get(candidate.kind+":"+candidate.id);
   if(last?.tracking_code===candidate.code&&last?.registration_state==="registered"&&last.aftership_id){
     try {
       const resp=await fetch("https://api.aftership.com/tracking/2026-07/trackings/"+encodeURIComponent(last.aftership_id),{headers:{"as-api-key":apiKey},signal:AbortSignal.timeout(8500)});
-      if(!resp.ok){errors++;continue;}
+      if(!resp.ok){issue=providerIssue(JSON.stringify(await resp.json().catch(()=>({}))));errors++;continue;}
       const j=await resp.json();const t=j?.data?.tracking||j?.data;
       if(String(t?.tracking_number||"").trim().toUpperCase()!==candidate.code){errors++;continue;}
       const states:Record<string,string>={inforeceived:"info_received",intransit:"in_transit",outfordelivery:"out_for_delivery",availableforpickup:"available_for_pickup",delivered:"delivered",failedattempt:"failed_attempt",exception:"exception",expired:"expired"};
@@ -58,7 +65,11 @@ Deno.serve(async(req:Request)=>{
   }
   if(last?.tracking_code===candidate.code&&last?.last_attempt_at){
     const age=Date.now()-Date.parse(last.last_attempt_at);
-    if(age<15*60*1000){skipped++;continue;}
+    if(age<15*60*1000){
+      if(last.registration_state==="error"){errors++;issue=providerIssue(String(last.error_details||""));}
+      else skipped++;
+      continue;
+    }
   }
   const body={tracking_number:candidate.code,slug:"portugal-ctt",title:candidate.number,order_number:candidate.number};
   let success=false,aftershipId:string|null=null,message:string|null=null,duplicate=false;
@@ -84,7 +95,7 @@ Deno.serve(async(req:Request)=>{
    error_details:message,attempt_count:previousAttempts+1,last_attempt_at:new Date().toISOString(),updated_at:new Date().toISOString()
   },{onConflict:"kind,entity_id"});
   if(save.error)return output(500,{error:"unable_to_store_registration"});
-  if(success){if(duplicate)existing++;else added++;}else errors++;
+  if(success){if(duplicate)existing++;else added++;}else {errors++;issue=providerIssue(message||"");}
  }
- return output(200,{ok:true,tracked:candidates.length,added,alreadyInAfterShip:existing,failed:errors,unchanged:skipped,refreshed,invalidCodes});
+ return output(200,{ok:errors===0&&invalidCodes.length===0,tracked:candidates.length,added,alreadyInAfterShip:existing,failed:errors,unchanged:skipped,refreshed,invalidCodes,issue:issue||(errors?providerIssue(""):null)});
 });

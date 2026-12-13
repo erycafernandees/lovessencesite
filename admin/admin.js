@@ -163,6 +163,9 @@ function esc(value) { return String(value == null ? '' : value).replace(/[&<>"']
 function badge(value) { const labels = {...ORDER_LABELS,...PROJECT_LABELS,...QUOTE_LABELS,unpaid:'Por pagar',partially_paid:'Pagamento parcial',half_paid:'50% pago',deposit_paid:'Sinal recebido'}; return `<span class="badge ${esc(value)}">${esc(labels[value] || String(value || '').replaceAll('_', ' '))}</span>`; }
 
 const CTT_TRACKING_PAGE = 'https://www.ctt.pt/feapl_2/app/open/objectSearch/objectSearch.jspx';
+function cttTrackingUrl(code) {
+  return CTT_TRACKING_PAGE + '?objects=' + encodeURIComponent(String(code || '').trim()) + '&request_locale=pt';
+}
 function deliverySummary(record) {
   if (record.delivery_method === 'ctt') {
     return '<span class="badge delivery-ctt">CTT</span>';
@@ -196,13 +199,13 @@ function deliveryAddressHtml(record) {
 function deliveryReadOnlyDetails(record) {
   const parts = [];
   if (record.delivery_method === 'ctt' && record.delivery_tracking_code) {
-    parts.push('<p><strong>Código CTT</strong> <span class="delivery-code">' + esc(record.delivery_tracking_code) + '</span> · <a href="' + CTT_TRACKING_PAGE + '" target="_blank" rel="noopener noreferrer">Ver rastreio</a></p>');
+    parts.push('<p><strong>Código CTT</strong> <span class="delivery-code">' + esc(record.delivery_tracking_code) + '</span> · <a href="' + esc(cttTrackingUrl(record.delivery_tracking_code)) + '" target="_blank" rel="noopener noreferrer">Ver nos CTT</a></p>');
     const cttLabels = {info_received:'Etiqueta criada',in_transit:'Em trânsito',out_for_delivery:'Em distribuição',available_for_pickup:'Disponível para levantamento',delivered:'Entregue',failed_attempt:'Tentativa de entrega falhada',exception:'Ocorrência na entrega',expired:'Rastreio expirado'};
     if (record.delivery_tracking_status) {
       parts.push('<p><strong>Estado CTT</strong> ' + esc(cttLabels[record.delivery_tracking_status] || record.delivery_tracking_status) +
         (record.delivery_tracking_updated_at ? ' · atualizado a ' + esc(date(record.delivery_tracking_updated_at)) : '') + '</p>');
     } else {
-      parts.push('<p><strong>Estado CTT</strong> A aguardar atualização da transportadora</p>');
+      parts.push('<p><strong>Estado CTT</strong> Sem estado confirmado. Consulta o rastreio em «Ver nos CTT».</p>');
     }
     if (record.delivery_confirmed_at) parts.push('<p><strong>Entregue em</strong> ' + esc(date(record.delivery_confirmed_at)) + '</p>');
   }
@@ -376,9 +379,18 @@ document.getElementById('invoice-test-button')?.addEventListener('click', () => 
 
 // Regista códigos CTT através do backend; as credenciais da AfterShip nunca chegam ao browser.
 let cttSyncInFlight;
+function showCttSyncFeedback(message = '') {
+  const feedback = document.getElementById('ctt-sync-feedback');
+  if (!feedback) return;
+  feedback.textContent = message;
+  feedback.hidden = !message;
+}
 async function syncCttTracking() {
   if (cttSyncInFlight) return cttSyncInFlight;
-  cttSyncInFlight = runCttSync();
+  cttSyncInFlight = runCttSync().catch(error => {
+    showCttSyncFeedback(error.message || 'Não foi possível atualizar os envios CTT. Os estados apresentados podem estar desatualizados.');
+    throw error;
+  });
   try { return await cttSyncInFlight; } finally { cttSyncInFlight = null; }
 }
 async function runCttSync() {
@@ -390,7 +402,10 @@ async function runCttSync() {
     body:'{}'
   });
   const result=await response.json().catch(()=>({}));
-  if(!response.ok) throw new Error(result.error || 'Falha ao sincronizar os envios CTT.');
+  if(!response.ok) throw new Error(result.message || 'Não foi possível atualizar os envios CTT. Os estados apresentados podem estar desatualizados.');
+  const invalidMessage = result.invalidCodes?.length ? 'Existem códigos CTT inválidos nas encomendas: ' + result.invalidCodes.join(', ') + '.' : '';
+  const failureMessage = result.failed || result.ok === false ? 'Não foi possível atualizar todos os envios CTT. Os estados apresentados podem estar desatualizados.' : '';
+  showCttSyncFeedback([result.issue?.message || failureMessage, invalidMessage].filter(Boolean).join(' '));
   return result;
 }
 
@@ -630,7 +645,7 @@ document.getElementById('refresh-button').addEventListener('click', async () => 
 });
 setInterval(async () => {
   if (app.hidden || document.hidden) return;
-  try { const result = await syncCttTracking(); if (result?.refreshed) console.info('Rastreio atualizado:',result.refreshed); }
+  try { const result = await syncCttTracking(); if (result?.refreshed) await loadView(); }
   catch(error) { console.warn('Sincronização CTT:',error.message); }
 }, 15 * 60 * 1000);
 document.getElementById('select-draft-page').addEventListener('change', event => {

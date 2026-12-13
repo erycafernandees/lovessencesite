@@ -413,6 +413,7 @@
 #promotion-form .check-label {display:flex;align-items:center;gap:.6rem}
 #promotion-form .check-label input {width:auto;margin:0}
 #promotion-feedback {color:var(--deep);margin:.2rem 0}
+.ctt-sync-feedback{margin:1rem 4vw 0;padding:1rem;border:1px solid #e8c58c;border-radius:12px;background:#fff7e8;color:#704b1c;font-size:.8rem;line-height:1.6}
 @media(max-width:650px){
   #promotion-form {grid-template-columns:1fr}
   .promotion-toolbar-actions {justify-content:center;width:100%}
