@@ -4,6 +4,28 @@ import { ApiError, cleanText, createSignedUploads, emailHtml, handleError, hasVa
 const ORDER_STATES = ["draft","awaiting_payment","confirmed","review","awaiting_details","production","ready_to_ship","shipped","completed","cancelled"];
 const PROJECT_STATES = ["draft","submitted","in_review","awaiting_details","quoted","approved","payment_pending","paid","production","completed","declined","archived"];
 
+function cleanShippingAddress(value: unknown, previous: any = null): Record<string, unknown> | null {
+  if (value == null) return null;
+  if (typeof value !== "object" || Array.isArray(value)) throw new ApiError(422,"invalid_shipping_address","A morada de entrega não é válida.");
+  const shipping = value as Record<string, unknown>;
+  const rawAddress = shipping.address ?? shipping;
+  if (typeof rawAddress !== "object" || Array.isArray(rawAddress)) throw new ApiError(422,"invalid_shipping_address","A morada de entrega não é válida.");
+  const address = rawAddress as Record<string, unknown>;
+  const field = (raw: unknown, max: number) => {
+    if (raw != null && typeof raw !== "string") throw new ApiError(422,"invalid_shipping_address","Revê os campos da morada de entrega.");
+    return cleanText(raw,max);
+  };
+  const name = field(shipping.name,160);
+  const cleaned = {line1:field(address.line1,250),line2:field(address.line2,250),
+    postal_code:field(address.postal_code,32),city:field(address.city,120),
+    state:field(address.state,120),country:field(address.country,2)?.toUpperCase() || "PT"};
+  if (!/^[A-Z]{2}$/.test(cleaned.country)) throw new ApiError(422,"invalid_shipping_country","Seleciona um país válido.");
+  if (!name && !Object.entries(cleaned).some(([key,text]) => key !== "country" && text)) return null;
+  // Mantém os dados adicionais recebidos do Stripe ao editar a morada.
+  const wrapped = previous?.address && typeof previous.address === "object";
+  return { ...(wrapped ? previous : {}),name,address:{...(wrapped ? previous.address : previous || {}),...cleaned} };
+}
+
 // Notifica apenas envios CTT completos; não reenvia a mesma referência/código.
 async function notifyCttShipment(client: ReturnType<typeof serviceClient>, kind: "order" | "project", id: string): Promise<{ queued: boolean; reason?: string }> {
   const table = kind === "order" ? "orders" : "project_requests";
@@ -125,7 +147,7 @@ Deno.serve(async (req) => {
       }
       const table = kind === "order" ? "orders" : "project_requests";
       const { data: before, error: fetchError } = await client.from(table)
-        .select("id,delivery_method,delivery_tracking_code,delivery_meeting_place,delivery_meeting_at,delivery_notes")
+        .select("id,delivery_method,delivery_tracking_code,delivery_meeting_place,delivery_meeting_at,delivery_notes,shipping_address")
         .eq("id", id).single();
       if (fetchError || !before) throw new ApiError(404, "delivery_not_found", "Encomenda não encontrada.");
       const patch = {
@@ -134,6 +156,7 @@ Deno.serve(async (req) => {
         delivery_meeting_place: method === "hand_delivery" ? place || null : null,
         delivery_meeting_at: meetingAt,
         delivery_notes: notes || null,
+        ...(Object.hasOwn(body,"shippingAddress") ? {shipping_address:cleanShippingAddress(body.shippingAddress,before.shipping_address)} : {}),
       };
       const { data: updated, error: saveError } = await client.from(table).update(patch)
         .eq("id", id).select("id").single();
@@ -665,6 +688,7 @@ Deno.serve(async (req) => {
         throw new ApiError(422, "invalid_email", "O email indicado não é válido.");
       }
       const customerPhone = cleanText(body.customerPhone, 50);
+      const shippingAddress = cleanShippingAddress(body.shippingAddress);
       const notes = cleanText(body.notes, 3000);
       const rawItems = Array.isArray(body.items) ? body.items : [{description:body.description,quantity:body.quantity,unitAmount:body.unitAmount}];
       if (!rawItems.length || rawItems.length > 50) throw new ApiError(422,"items","São permitidos 1 a 50 artigos.");
@@ -704,6 +728,7 @@ Deno.serve(async (req) => {
         customer_name: customerName,
         customer_email: customerEmail?.toLowerCase() || null,
         customer_phone: customerPhone, customer_nif: customerNif(body.customerNif),
+        shipping_address: shippingAddress,
         subtotal_amount: totalAmount,
         discount_amount: 0,
         shipping_amount: 0,

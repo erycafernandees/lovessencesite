@@ -182,16 +182,55 @@ function localDeliveryDateInput(iso) {
   const pad = n => String(n).padStart(2,'0');
   return `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
 }
+function normalizedShippingAddress(shipping) {
+  const address = shipping?.address || shipping || {};
+  const clean = value => String(value || '').trim() || null;
+  const result = {name:clean(shipping?.name),address:{
+    line1:clean(address.line1),line2:clean(address.line2),
+    postal_code:clean(address.postal_code),city:clean(address.city),
+    state:clean(address.state),country:clean(address.country)?.toUpperCase() || 'PT'
+  }};
+  return result.name || Object.entries(result.address).some(([key,value]) => key !== 'country' && value) ? result : null;
+}
+function shippingAddressFrom(form) {
+  return normalizedShippingAddress({name:form.elements.shippingName.value,address:{
+    line1:form.elements.shippingLine1.value,line2:form.elements.shippingLine2.value,
+    postal_code:form.elements.shippingPostalCode.value,city:form.elements.shippingCity.value,
+    state:form.elements.shippingState.value,country:form.elements.shippingCountry.value
+  }});
+}
+function shippingAddressFieldsHtml(record = {}) {
+  const shipping = record.shipping_address || {};
+  const address = shipping.address || shipping;
+  const country = String(address.country || 'PT').toUpperCase();
+  const countries = new Set(('AD AE AF AG AI AL AM AO AQ AR AS AT AU AW AX AZ BA BB BD BE BF BG BH BI BJ BL BM BN BO BQ BR BS BT BV BW BY BZ CA CC CD CF CG CH CI CK CL CM CN CO CR CU CV CW CX CY CZ DE DJ DK DM DO DZ EC EE EG EH ER ES ET FI FJ FK FM FO FR GA GB GD GE GF GG GH GI GL GM GN GP GQ GR GS GT GU GW GY HK HM HN HR HT HU ID IE IL IM IN IO IQ IR IS IT JE JM JO JP KE KG KH KI KM KN KP KR KW KY KZ LA LB LC LI LK LR LS LT LU LV LY MA MC MD ME MF MG MH MK ML MM MN MO MP MQ MR MS MT MU MV MW MX MY MZ NA NC NE NF NG NI NL NO NP NR NU NZ OM PA PE PF PG PH PK PL PM PN PR PS PT PW PY QA RE RO RS RU RW SA SB SC SD SE SG SH SI SJ SK SL SM SN SO SR SS ST SV SX SY SZ TC TD TF TG TH TJ TK TL TM TN TO TR TT TV TW TZ UA UG UM US UY UZ VA VC VE VG VI VN VU WF WS YE YT ZA ZM ZW').split(' '));
+  countries.add(country);
+  const names = new Intl.DisplayNames(['pt-PT'], {type:'region'});
+  const countryName = code => { try { return names.of(code) || code; } catch { return code; } };
+  const options = [...countries].sort((a,b) => a === 'PT' ? -1 : b === 'PT' ? 1 : countryName(a).localeCompare(countryName(b),'pt-PT'));
+  return `<fieldset class="shipping-address-fields"><legend>Morada de entrega (opcional)</legend>
+    <div class="shipping-address-grid">
+      <label class="shipping-address-wide">Destinatário<input name="shippingName" maxlength="160" autocomplete="shipping name" placeholder="Se for diferente do nome da cliente" value="${esc(shipping.name || '')}"></label>
+      <label class="shipping-address-wide">Morada<input name="shippingLine1" maxlength="250" autocomplete="shipping address-line1" placeholder="Rua e número da porta" value="${esc(address.line1 || '')}"></label>
+      <label class="shipping-address-wide">Complemento da morada<input name="shippingLine2" maxlength="250" autocomplete="shipping address-line2" placeholder="Andar, fração ou outros detalhes" value="${esc(address.line2 || '')}"></label>
+      <label>Código postal<input name="shippingPostalCode" maxlength="32" autocomplete="shipping postal-code" placeholder="Ex.: 2635-123" value="${esc(address.postal_code || '')}"></label>
+      <label>Localidade<input name="shippingCity" maxlength="120" autocomplete="shipping address-level2" value="${esc(address.city || '')}"></label>
+      <label>Distrito / região<input name="shippingState" maxlength="120" autocomplete="shipping address-level1" value="${esc(address.state || '')}"></label>
+      <label>País<select name="shippingCountry" autocomplete="shipping country">${options.map(code => `<option value="${esc(code)}" ${code === country ? 'selected' : ''}>${esc(countryName(code))}</option>`).join('')}</select></label>
+    </div>
+  </fieldset>`;
+}
 function deliveryAddressHtml(record) {
   const shipping = record.shipping_address;
   const address = shipping?.address || shipping;
-  if (!address || typeof address !== 'object') return '';
+  const empty = '<div class="delivery-address"><strong>Morada de entrega</strong><p>Por preencher</p></div>';
+  if (!address || typeof address !== 'object') return empty;
   const street = [address.line1, address.line2].filter(Boolean).map(value => String(value).trim()).filter(Boolean);
   const location = [address.postal_code, address.city].filter(Boolean).map(value => String(value).trim()).join(' ');
   const region = address.state && String(address.state).trim().toLowerCase() !== String(address.city || '').trim().toLowerCase() ? String(address.state).trim() : '';
   const country = address.country === 'PT' ? 'Portugal' : (address.country || '');
   const lines = [...street, location, region, country].filter(Boolean);
-  if (!lines.length) return '';
+  if (!lines.length) return empty;
   const recipient = shipping?.name && shipping.name !== record.customer_name
     ? `<p><strong>Destinatário</strong> ${esc(shipping.name)}</p>` : '';
   return `<div class="delivery-address"><strong>Morada de entrega</strong>${recipient}<p>${lines.map(esc).join('<br>')}</p></div>`;
@@ -228,6 +267,7 @@ function deliveryFormHtml(record) {
     ${deliveryAddressHtml(record)}
     ${deliveryReadOnlyDetails(record)}
     <form id="admin-delivery-form" class="order-payment-form">
+      ${shippingAddressFieldsHtml(record)}
       <label>Modalidade de entrega
         <select name="deliveryMethod">
           <option value="" ${!method ? 'selected' : ''}>Por definir</option>
@@ -309,6 +349,7 @@ function bindDeliveryForm(record,kind,id) {
     try {
       await adminApi('set-delivery',{
         kind,id,deliveryMethod:method,
+        shippingAddress:shippingAddressFrom(form),
         trackingCode: method === 'ctt' ? form.elements.trackingCode.value : '',
         meetingPlace: method === 'hand_delivery' ? form.elements.meetingPlace.value : '',
         meetingAt,
@@ -535,6 +576,7 @@ function bindManualLines(form,button) {
   updateManualSum(form);
 }
 const initialManualForm = document.getElementById('manual-form');
+document.getElementById('manual-shipping-fields').innerHTML = shippingAddressFieldsHtml();
 const initialManualAdd = document.getElementById('manual-add-line');
 if (initialManualForm && initialManualAdd && initialManualForm.querySelector('.manual-order-line [name=unitEuros]')) {
   bindManualLines(initialManualForm, initialManualAdd);
@@ -564,6 +606,7 @@ document.getElementById('manual-form').addEventListener('submit', async event =>
       orderCategory: orderView === 'projects' ? 'personalized' : 'direct',
       channel: values.get('channel'), customerName: values.get('customerName'),
       customerNif: values.get('customerNif'), customerEmail: values.get('customerEmail'), customerPhone: values.get('customerPhone'),
+      shippingAddress: shippingAddressFrom(form),
       items: manualItemsFrom(form),
       totalAmount: Math.round(amount * 100), paymentStatus: values.get('paymentStatus'),
       expectedDeliveryDate: values.get('expectedDeliveryDate') || null,
@@ -1098,6 +1141,8 @@ async function markSeen(kind,id) {
 function unifiedDeliveryTask(record, kind, id) {
   const form = document.getElementById('admin-delivery-form');
   if (!form) return null;
+  if (!form.reportValidity()) throw new Error('Revê a morada e os dados da entrega antes de guardar.');
+  const shippingAddress = shippingAddressFrom(form);
   const method = form.elements.deliveryMethod.value;
   const trackingCode = method === 'ctt' ? form.elements.trackingCode.value.trim() : '';
   const meetingPlace = method === 'hand_delivery' ? form.elements.meetingPlace.value.trim() : '';
@@ -1111,11 +1156,12 @@ function unifiedDeliveryTask(record, kind, id) {
   const oldMeetingAt = record.delivery_method === 'hand_delivery' && record.delivery_meeting_at
     ? new Date(record.delivery_meeting_at).toISOString() : null;
   const changed = method !== (record.delivery_method || '')
+    || JSON.stringify(shippingAddress) !== JSON.stringify(normalizedShippingAddress(record.shipping_address))
     || trackingCode !== (record.delivery_method === 'ctt' ? String(record.delivery_tracking_code || '').trim() : '')
     || meetingPlace !== (record.delivery_method === 'hand_delivery' ? String(record.delivery_meeting_place || '').trim() : '')
     || meetingAt !== oldMeetingAt
     || deliveryNotes !== String(record.delivery_notes || '').trim();
-  return changed ? { label: 'Entrega', action: 'set-delivery', body: { kind, id, deliveryMethod: method, trackingCode, meetingPlace, meetingAt, deliveryNotes } } : null;
+  return changed ? { label: 'Entrega', action: 'set-delivery', body: { kind, id, deliveryMethod: method, shippingAddress, trackingCode, meetingPlace, meetingAt, deliveryNotes } } : null;
 }
 
 function unifiedPaymentChoice(form, total) {
