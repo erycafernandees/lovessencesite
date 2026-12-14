@@ -264,10 +264,9 @@ function deliveryFormHtml(record) {
   return `<div class="detail-section delivery-section">
     <h3>Entrega</h3>
     <p class="order-current-status">${deliverySummary(record)}</p>
-    ${deliveryAddressHtml(record)}
+    ${method !== 'hand_delivery' ? deliveryAddressHtml(record) : ''}
     ${deliveryReadOnlyDetails(record)}
     <form id="admin-delivery-form" class="order-payment-form">
-      ${shippingAddressFieldsHtml(record)}
       <label>Modalidade de entrega
         <select name="deliveryMethod">
           <option value="" ${!method ? 'selected' : ''}>Por definir</option>
@@ -276,6 +275,7 @@ function deliveryFormHtml(record) {
         </select>
       </label>
       <div class="delivery-method-fields" id="delivery-ctt-fields" ${method === 'ctt' ? '' : 'hidden'}>
+        ${shippingAddressFieldsHtml(record)}
         <label>Código de rastreio dos CTT
           <input type="text" name="trackingCode" maxlength="60" autocomplete="off"
             placeholder="Ex.: RR123456789PT" value="${esc(tracking)}">
@@ -302,6 +302,12 @@ function deliveryFormHtml(record) {
     </form>
   </div>`;
 }
+function updateDeliveryMethodFields(form, cttFields, handFields, noteLabel) {
+  const method = form.elements.deliveryMethod.value;
+  cttFields.hidden = method !== 'ctt';
+  handFields.hidden = method !== 'hand_delivery';
+  if (noteLabel) noteLabel.hidden = !method;
+}
 function bindDeliveryForm(record,kind,id) {
   const form = document.getElementById('admin-delivery-form');
   if (!form) return;
@@ -310,11 +316,7 @@ function bindDeliveryForm(record,kind,id) {
   const handFields = document.getElementById('delivery-hand-fields');
   const noteLabel = document.getElementById('delivery-notes-label');
   const errorElement = document.getElementById('delivery-form-error');
-  const updateFields = () => {
-    cttFields.hidden = select.value !== 'ctt';
-    handFields.hidden = select.value !== 'hand_delivery';
-    noteLabel.hidden = !select.value;
-  };
+  const updateFields = () => updateDeliveryMethodFields(form,cttFields,handFields,noteLabel);
   select.addEventListener('change',updateFields);
   updateFields();
   const copyButton = document.getElementById('delivery-copy-code');
@@ -349,7 +351,7 @@ function bindDeliveryForm(record,kind,id) {
     try {
       await adminApi('set-delivery',{
         kind,id,deliveryMethod:method,
-        shippingAddress:shippingAddressFrom(form),
+        ...(method === 'ctt' ? {shippingAddress:shippingAddressFrom(form)} : {}),
         trackingCode: method === 'ctt' ? form.elements.trackingCode.value : '',
         meetingPlace: method === 'hand_delivery' ? form.elements.meetingPlace.value : '',
         meetingAt,
@@ -577,6 +579,10 @@ function bindManualLines(form,button) {
 }
 const initialManualForm = document.getElementById('manual-form');
 document.getElementById('manual-shipping-fields').innerHTML = shippingAddressFieldsHtml();
+const updateManualDeliveryFields = () => updateDeliveryMethodFields(initialManualForm,
+  document.getElementById('manual-ctt-fields'),document.getElementById('manual-hand-fields'));
+initialManualForm.elements.deliveryMethod.addEventListener('change',updateManualDeliveryFields);
+updateManualDeliveryFields();
 const initialManualAdd = document.getElementById('manual-add-line');
 if (initialManualForm && initialManualAdd && initialManualForm.querySelector('.manual-order-line [name=unitEuros]')) {
   bindManualLines(initialManualForm, initialManualAdd);
@@ -606,7 +612,9 @@ document.getElementById('manual-form').addEventListener('submit', async event =>
       orderCategory: orderView === 'projects' ? 'personalized' : 'direct',
       channel: values.get('channel'), customerName: values.get('customerName'),
       customerNif: values.get('customerNif'), customerEmail: values.get('customerEmail'), customerPhone: values.get('customerPhone'),
-      shippingAddress: shippingAddressFrom(form),
+      deliveryMethod: values.get('deliveryMethod'),
+      meetingPlace: values.get('deliveryMethod') === 'hand_delivery' ? values.get('meetingPlace') : null,
+      shippingAddress: values.get('deliveryMethod') === 'ctt' ? shippingAddressFrom(form) : null,
       items: manualItemsFrom(form),
       totalAmount: Math.round(amount * 100), paymentStatus: values.get('paymentStatus'),
       expectedDeliveryDate: values.get('expectedDeliveryDate') || null,
@@ -619,6 +627,7 @@ document.getElementById('manual-form').addEventListener('submit', async event =>
       await adminApi('finish-order-photo',{attachmentId:prepared.attachmentId});
     }
     form.reset();
+    updateManualDeliveryFields();
     const lines=form.querySelector('.manual-order-lines');
     while(lines.children.length>1)lines.lastElementChild.remove();
     updateManualSum(form);
@@ -1142,8 +1151,8 @@ function unifiedDeliveryTask(record, kind, id) {
   const form = document.getElementById('admin-delivery-form');
   if (!form) return null;
   if (!form.reportValidity()) throw new Error('Revê a morada e os dados da entrega antes de guardar.');
-  const shippingAddress = shippingAddressFrom(form);
   const method = form.elements.deliveryMethod.value;
+  const shippingAddress = method === 'ctt' ? shippingAddressFrom(form) : normalizedShippingAddress(record.shipping_address);
   const trackingCode = method === 'ctt' ? form.elements.trackingCode.value.trim() : '';
   const meetingPlace = method === 'hand_delivery' ? form.elements.meetingPlace.value.trim() : '';
   const deliveryNotes = method ? form.elements.deliveryNotes.value.trim() : '';
@@ -1161,7 +1170,7 @@ function unifiedDeliveryTask(record, kind, id) {
     || meetingPlace !== (record.delivery_method === 'hand_delivery' ? String(record.delivery_meeting_place || '').trim() : '')
     || meetingAt !== oldMeetingAt
     || deliveryNotes !== String(record.delivery_notes || '').trim();
-  return changed ? { label: 'Entrega', action: 'set-delivery', body: { kind, id, deliveryMethod: method, shippingAddress, trackingCode, meetingPlace, meetingAt, deliveryNotes } } : null;
+  return changed ? { label: 'Entrega', action: 'set-delivery', body: { kind, id, deliveryMethod: method, ...(method === 'ctt' ? {shippingAddress} : {}), trackingCode, meetingPlace, meetingAt, deliveryNotes } } : null;
 }
 
 function unifiedPaymentChoice(form, total) {

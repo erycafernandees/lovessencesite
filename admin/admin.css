@@ -175,6 +175,8 @@
 .delivery-address p strong{color:var(--ink)}
 
 #manual-shipping-fields{grid-column:1/-1;min-width:0}
+.manual-delivery-fields{grid-column:1/-1;min-width:0}
+.manual-delivery-fields[hidden]{display:none!important}
 .shipping-address-fields{min-width:0;margin:0;padding:1rem;border:1px solid var(--line);border-radius:10px}
 .shipping-address-fields legend{padding:0 .4rem;font-size:.875rem;font-weight:600}
 .shipping-address-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.8rem}

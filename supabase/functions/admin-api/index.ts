@@ -688,6 +688,9 @@ Deno.serve(async (req) => {
         throw new ApiError(422, "invalid_email", "O email indicado não é válido.");
       }
       const customerPhone = cleanText(body.customerPhone, 50);
+      const deliveryMethod = body.deliveryMethod == null ? "" : String(body.deliveryMethod);
+      if (!["","ctt","hand_delivery"].includes(deliveryMethod)) throw new ApiError(422,"invalid_delivery_method","Seleciona CTT ou entrega em mãos.");
+      const meetingPlace = deliveryMethod === "hand_delivery" ? cleanText(body.meetingPlace,250) : null;
       const shippingAddress = cleanShippingAddress(body.shippingAddress);
       const notes = cleanText(body.notes, 3000);
       const rawItems = Array.isArray(body.items) ? body.items : [{description:body.description,quantity:body.quantity,unitAmount:body.unitAmount}];
@@ -729,6 +732,8 @@ Deno.serve(async (req) => {
         customer_email: customerEmail?.toLowerCase() || null,
         customer_phone: customerPhone, customer_nif: customerNif(body.customerNif),
         shipping_address: shippingAddress,
+        delivery_method: deliveryMethod || null,
+        delivery_meeting_place: meetingPlace,
         subtotal_amount: totalAmount,
         discount_amount: 0,
         shipping_amount: 0,

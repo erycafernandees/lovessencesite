@@ -13,7 +13,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com"/>
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin/>
   <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@400&family=Quicksand:wght@400;500;600&display=swap" rel="stylesheet"/>
-  <link rel="stylesheet" href="/admin/admin.css?v=20261213-morada"/>
+  <link rel="stylesheet" href="/admin/admin.css?v=20261214-morada-ctt"/>
 </head>
 <body>
   <main class="auth-shell" id="auth-shell">
@@ -231,7 +231,9 @@
         <label>Email (opcional)<input name="customerEmail" type="email"/></label>
         <label>NIF (opcional)<input name="customerNif" inputmode="numeric" pattern="[0-9]{9}" maxlength="9"/></label>
         <label>Telefone (opcional)<input name="customerPhone"/></label>
-        <div id="manual-shipping-fields"></div>
+        <label>Modalidade de entrega<select name="deliveryMethod"><option value="">Por definir</option><option value="ctt">Envio pelos CTT</option><option value="hand_delivery">Entrega em mãos</option></select></label>
+        <div id="manual-ctt-fields" class="manual-delivery-fields" hidden><div id="manual-shipping-fields"></div></div>
+        <div id="manual-hand-fields" class="manual-delivery-fields" hidden><label>Local combinado<input name="meetingPlace" maxlength="250" placeholder="Ex.: Cascais, junto à estação"/></label></div>
         <div class="manual-items-field"><span class="manual-items-title">Artigos da encomenda</span>
           <div id="manual-order-lines" class="manual-order-lines"><div class="manual-order-line">
             <label>Produto / descrição<input name="description" maxlength="240" required/></label>
@@ -251,7 +253,7 @@
     </section>
   </div>
   <script src="/assets/js/commerce-config.js"></script>
-  <script type="module" src="/admin/admin.js?v=20261213-morada"></script>
+  <script type="module" src="/admin/admin.js?v=20261214-morada-ctt"></script>
 <script>
 document.addEventListener('click',function(e){
   const settings=document.getElementById('admin-settings');

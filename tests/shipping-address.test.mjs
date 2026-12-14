@@ -23,10 +23,11 @@ for (const category of ['direct','personalized']) {
   test(`manual ${category} order saves shipping address at creation`, async () => {
     const client = clientFor();
     const {handler} = await loadFunction('admin-api',{client});
-    const response = await handler(post({...createBody,orderCategory:category,shippingAddress:address},headers));
+    const response = await handler(post({...createBody,orderCategory:category,deliveryMethod:'ctt',shippingAddress:address},headers));
     assert.equal(response.status,200,await response.text());
     const row = client.calls.find(q => q.table === 'orders' && q.operation === 'insert').values;
     assert.deepEqual(row.shipping_address,address);
+    assert.equal(row.delivery_method,'ctt');
     assert.equal(row.payment_status,'unpaid');
   });
 }
@@ -35,6 +36,21 @@ test('manual order may be created before the customer provides an address', asyn
   const {handler} = await loadFunction('admin-api',{client});
   assert.equal((await handler(post(createBody,headers))).status,200);
   assert.equal(client.calls.find(q => q.table === 'orders' && q.operation === 'insert').values.shipping_address,null);
+});
+test('manual hand delivery records the meeting place', async () => {
+  const client = clientFor();
+  const {handler} = await loadFunction('admin-api',{client});
+  assert.equal((await handler(post({...createBody,deliveryMethod:'hand_delivery',meetingPlace:'Rio de Mouro'},headers))).status,200);
+  const row = client.calls.find(q => q.table === 'orders' && q.operation === 'insert').values;
+  assert.equal(row.delivery_method,'hand_delivery');
+  assert.equal(row.delivery_meeting_place,'Rio de Mouro');
+  assert.equal(row.shipping_address,null);
+});
+test('manual order rejects an invalid delivery method before inserting anything', async () => {
+  const client = clientFor();
+  const {handler} = await loadFunction('admin-api',{client});
+  assert.equal((await handler(post({...createBody,deliveryMethod:'invalid'},headers))).status,422);
+  assert.equal(client.calls.some(q => q.operation !== 'select'),false);
 });
 for (const kind of ['order','project']) {
   test(`${kind}: address can be added before choosing a delivery method`, async () => {
@@ -94,6 +110,7 @@ function ui(form) {
   const context = vm.createContext({Intl,document:{getElementById:() => form}});
   vm.runInContext(source.slice(source.indexOf('function esc('),source.indexOf('function badge('))
     + source.slice(source.indexOf('function normalizedShippingAddress('),source.indexOf('function deliveryAddressHtml('))
+    + source.slice(source.indexOf('function updateDeliveryMethodFields('),source.indexOf('function bindDeliveryForm('))
     + source.slice(source.indexOf('function unifiedDeliveryTask('),source.indexOf('function unifiedPaymentChoice(')),context);
   return context;
 }
@@ -102,16 +119,42 @@ function addressForm(shipping = address) {
   const entries = {shippingName:shipping?.name || '',shippingLine1:a.line1 || '',shippingLine2:a.line2 || '',shippingPostalCode:a.postal_code || '',shippingCity:a.city || '',shippingState:a.state || '',shippingCountry:a.country || 'PT',deliveryMethod:'',trackingCode:'',meetingPlace:'',meetingAt:'',deliveryNotes:''};
   return {elements:Object.fromEntries(Object.entries(entries).map(([key,value]) => [key,{value}])),reportValidity:() => true};
 }
-test('UI detects only the address change when delivery method is still undefined', () => {
-  const context = ui(addressForm());
-  const task = context.unifiedDeliveryTask({},'order',id);
+test('UI saves the new address for a CTT delivery without a tracking code', () => {
+  const form = addressForm();
+  form.elements.deliveryMethod.value = 'ctt';
+  const context = ui(form);
+  const task = context.unifiedDeliveryTask({delivery_method:'ctt'},'order',id);
   assert.equal(task.action,'set-delivery');
-  assert.equal(task.body.deliveryMethod,'');
+  assert.equal(task.body.deliveryMethod,'ctt');
   assert.deepEqual(JSON.parse(JSON.stringify(task.body.shippingAddress)),address);
 });
 test('opening an unchanged Stripe address does not generate a delivery mutation', () => {
-  const context = ui(addressForm());
-  assert.equal(context.unifiedDeliveryTask({shipping_address:{...address,phone:'existing'}},'order',id),null);
+  const form = addressForm();
+  form.elements.deliveryMethod.value = 'ctt';
+  const context = ui(form);
+  assert.equal(context.unifiedDeliveryTask({delivery_method:'ctt',shipping_address:{...address,phone:'existing'}},'order',id),null);
+});
+test('switching from CTT to hand delivery omits hidden address edits and preserves the saved address', () => {
+  const form = addressForm(null);
+  form.elements.deliveryMethod.value = 'hand_delivery';
+  form.elements.meetingPlace.value = 'Sintra';
+  const task = ui(form).unifiedDeliveryTask({delivery_method:'ctt',shipping_address:address},'order',id);
+  assert.equal(task.body.deliveryMethod,'hand_delivery');
+  assert.equal(task.body.meetingPlace,'Sintra');
+  assert.equal(Object.hasOwn(task.body,'shippingAddress'),false);
+});
+test('delivery method shows the matching fields and keeps typed address values when switching back', () => {
+  const form = addressForm();
+  const context = ui(form);
+  const ctt = {}, hand = {}, notes = {};
+  for (const [method,cttHidden,handHidden,notesHidden] of [['',true,true,true],['ctt',false,true,false],['hand_delivery',true,false,false],['ctt',false,true,false]]) {
+    form.elements.deliveryMethod.value = method;
+    context.updateDeliveryMethodFields(form,ctt,hand,notes);
+    assert.equal(ctt.hidden,cttHidden,method);
+    assert.equal(hand.hidden,handHidden,method);
+    assert.equal(notes.hidden,notesHidden,method);
+    assert.equal(form.elements.shippingLine1.value,address.address.line1);
+  }
 });
 test('flat addresses are prefilled; empty optional fields remain an absent address', () => {
   const context = ui(addressForm(null));
