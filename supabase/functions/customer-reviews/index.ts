@@ -8,7 +8,7 @@ Deno.serve(async (req:Request) => {
   const body=await readJson<Record<string,unknown>>(req);
   const action=String(body.action||"");
   const db=serviceClient();
-  if(action==="create" || action==="list" || action==="moderate" || action==="associate" || action==="catalog" || action==="mark_sent" || action==="send_email" || action==="group_candidates" || action==="add_group_item" || action==="remove_group_item"){
+  if(action==="create" || action==="list" || action==="moderate" || action==="associate" || action==="catalog" || action==="mark_sent" || action==="send_email" || action==="group_candidates" || action==="add_group_item" || action==="remove_group_item" || action==="associate_shared" || action==="shared_photo"){
    const admin=await requireAdmin(req,["owner","manager","viewer"]);
    if(action==="catalog"){
     const {data,error}=await db.from("products").select("code,name,category,image_path").eq("active",true).order("name");
@@ -73,10 +73,10 @@ Deno.serve(async (req:Request) => {
     return json(req,{ok:true});
    }
 
-   if(["group_candidates","add_group_item","remove_group_item"].includes(action)){
+   if(["group_candidates","add_group_item","remove_group_item","associate_shared","shared_photo"].includes(action)){
     if(admin.role==="viewer")throw new ApiError(403,"forbidden","Sem autorização.");
     const invitationId=cleanText(body.invitationId,80,true)!;
-    const {data:base,error:baseError}=await db.from("review_invitations").select("id,parent_invitation_id,customer_name,channel,expires_at,source_origin,order_id,project_request_id,sent_at").eq("id",invitationId).maybeSingle();
+    const {data:base,error:baseError}=await db.from("review_invitations").select("id,parent_invitation_id,customer_name,channel,expires_at,source_origin,order_id,project_request_id,sent_at,product_name,product_image_url,shared_products").eq("id",invitationId).maybeSingle();
     if(baseError)throw baseError;
     ensure(base&&base.source_origin==="invite","Convite inválido.");
     const rootId=base!.parent_invitation_id||base!.id;
@@ -107,6 +107,61 @@ Deno.serve(async (req:Request) => {
         ...(o.data||[]).filter(x=>matches(x)&&!other.some(y=>y.order_id===x.id||(x.project_request_id&&y.project_request_id===x.project_request_id))).map(x=>({kind:"order",id:x.id,reference:x.order_number,items:(x.order_items||[]).map(i=>({name:i.name,code:i.product_code})),linked:(group||[]).some(y=>y.order_id===x.id)})),
         ...(p.data||[]).filter(x=>matches(x)&&!other.some(y=>y.project_request_id===x.id)).map(x=>({kind:"project",id:x.id,reference:x.project_number,items:[{name:x.project_type,code:null}],linked:(group||[]).some(y=>y.project_request_id===x.id)}))
       ]});
+    }
+    if(action==="associate_shared" || action==="shared_photo"){
+      type SharedProduct={product_name:string,product_image_url:string|null,photo_path?:string|null,publish_photo?:boolean};
+      const current=(Array.isArray(base!.shared_products)?base!.shared_products:[]) as SharedProduct[];
+      if(action==="shared_photo"){
+        const {data:review,error:reviewError}=await db.from("customer_reviews").select("id,publication_consent").eq("invitation_id",base!.id).maybeSingle();
+        if(reviewError)throw reviewError;
+        ensure(review&&review.publication_consent,"É necessária uma avaliação recebida com autorização de publicação.");
+        const name=cleanText(body.productName,150,true)!;
+        ensure(current.some(x=>x.product_name===name),"Artigo não associado a esta avaliação.");
+        const match=String(body.photoData||"").match(/^data:(image\/jpeg|image\/png);base64,([a-zA-Z0-9+/=]+)$/);
+        ensure(match&&match[2].length<2900000,"Fotografia inválida ou superior a 2 MB.");
+        const bytes=Uint8Array.from(atob(match![2]),c=>c.charCodeAt(0));
+        ensure(bytes.length<=2097152&&hasValidMagic(bytes,match![1]),"Formato de fotografia inválido.");
+        const path=crypto.randomUUID()+(match![1]==="image/png"?".png":".jpg");
+        const {error:uploadError}=await db.storage.from("customer-review-photos").upload(path,bytes,{contentType:match![1],upsert:false});
+        if(uploadError)throw uploadError;
+        const next=current.map(x=>x.product_name===name?{...x,photo_path:path,publish_photo:body.publishPhoto===true}:x);
+        const {error}=await db.from("review_invitations").update({shared_products:next}).eq("id",base!.id);
+        if(error){await db.storage.from("customer-review-photos").remove([path]);throw error;}
+        return json(req,{ok:true});
+      }
+      const ref=cleanText(body.referenceId,80,true)!;
+      ensure(String(body.kind)==="order","Seleciona uma encomenda concluída.");
+      const {data:order,error:orderError}=await db.from("orders").select("id,customer_name,customer_email,order_status,is_test,project_request_id,order_items(name,product_code)").eq("id",ref).maybeSingle();
+      if(orderError)throw orderError;
+      ensure(order&&order.order_status==="completed"&&!order.is_test&&matches(order),"A encomenda não corresponde à cliente ou não está concluída.");
+      const checks=["order_id.eq."+ref];if(order!.project_request_id)checks.push("project_request_id.eq."+order!.project_request_id);
+      const {data:used,error:usedError}=await db.from("review_invitations").select("id,order_id,project_request_id").or(checks.join(","));
+      if(usedError)throw usedError;
+      ensure(!(used||[]).some(x=>!groupIds.has(x.id)),"Já existe um convite independente para esta encomenda.");
+      const selected=body.productNames;
+      ensure(Array.isArray(selected)&&selected.length>0&&selected.length<=20,"Seleciona os artigos da encomenda.");
+      const names=[...new Set((selected as unknown[]).map(x=>cleanText(x,150,true)!))];
+      const next=[...current];
+      let primary=base!.product_name,primaryImage=base!.product_image_url;
+      for(const name of names){
+        const item=(order!.order_items||[]).find(x=>x.name===name);
+        ensure(item,"Artigo não pertence à encomenda.");
+        let productName=name,image:string|null=null;
+        if(item!.product_code){
+          const {data:p,error}=await db.from("products").select("name,image_path").eq("code",item!.product_code).maybeSingle();
+          if(error)throw error;
+          if(p){productName=p.name;image=p.image_path?SITE+"/"+String(p.image_path).replace(/^\/+/, ""):null;}
+        }
+        if(!primary){primary=productName;primaryImage=image;continue;}
+        if(primary!==productName&&!next.some(x=>x.product_name===productName))next.push({product_name:productName,product_image_url:image});
+      }
+      ensure(next.length<20,"A avaliação pode ter até 20 artigos.");
+      const patch:Record<string,unknown>={product_name:primary,product_image_url:primaryImage,shared_products:next};
+      if(!base!.order_id&&!(used||[]).some(x=>x.order_id===ref))patch.order_id=ref;
+      if(!base!.project_request_id&&order!.project_request_id&&!(used||[]).some(x=>x.project_request_id===order!.project_request_id))patch.project_request_id=order!.project_request_id;
+      const {error}=await db.from("review_invitations").update(patch).eq("id",base!.id);
+      if(error)throw error;
+      return json(req,{ok:true});
     }
     if(action==="remove_group_item"){
       const {data,error}=await db.rpc("remove_pending_review_group_item",{item_id:invitationId,root_id:rootId});
@@ -211,7 +266,7 @@ Deno.serve(async (req:Request) => {
     return json(req,{id:data.id,url:SITE+"/avaliar/?convite="+encodeURIComponent(token)});
    }
    if(action==="list"){
-    const {data,error}=await db.from("review_invitations").select("id,customer_name,product_name,product_image_url,source_origin,channel,created_at,order_id,project_request_id,sent_at,parent_invitation_id,customer_reviews(id,product_rating,experience_rating,experience_comment,comment,public_name,photo_path,publish_photo,publication_consent,status,created_at)").order("created_at",{ascending:false}).limit(250);
+    const {data,error}=await db.from("review_invitations").select("id,customer_name,product_name,product_image_url,shared_products,source_origin,channel,created_at,order_id,project_request_id,sent_at,parent_invitation_id,customer_reviews(id,product_rating,experience_rating,experience_comment,comment,public_name,photo_path,publish_photo,publication_consent,status,created_at)").order("created_at",{ascending:false}).limit(250);
     if(error) throw error;
     return json(req,{data:data||[]});
    }
@@ -279,17 +334,18 @@ Deno.serve(async (req:Request) => {
    await enforceRateLimit(req,"customer_review_"+action,action==="submit"?6:40,60);
    const token=cleanText(body.token,200,true)!;
    const hash=await sha256(token);
-   const {data:invite,error}=await db.from("review_invitations").select("id,customer_name,product_name,product_image_url,expires_at,parent_invitation_id").eq("token_hash",hash).maybeSingle();
+   const {data:invite,error}=await db.from("review_invitations").select("id,customer_name,product_name,product_image_url,shared_products,expires_at,parent_invitation_id").eq("token_hash",hash).maybeSingle();
    if(error) throw error;
    if(!invite) throw new ApiError(404,"invalid_invite","Este convite não é válido.");
    ensure(!invite.parent_invitation_id,"Este convite não é válido.");
-   const {data:children,error:groupError}=await db.from("review_invitations").select("id,product_name,product_image_url,customer_reviews(id,experience_rating)").eq("parent_invitation_id",invite.id).order("created_at");
+   const {data:children,error:groupError}=await db.from("review_invitations").select("id,product_name,product_image_url,shared_products,customer_reviews(id,experience_rating)").eq("parent_invitation_id",invite.id).order("created_at");
    if(groupError)throw groupError;
    const {data:existing,error:lookupError}=await db.from("customer_reviews").select("id,experience_rating").eq("invitation_id",invite.id).maybeSingle();
    if(lookupError) throw lookupError;
-   const items=[{id:invite.id,product_name:invite.product_name,product_image_url:invite.product_image_url,answered:!!existing},...(children||[]).map(x=>({id:x.id,product_name:x.product_name,product_image_url:x.product_image_url,answered:Array.isArray(x.customer_reviews)?x.customer_reviews.length>0:!!x.customer_reviews}))];
+   const label=(row:{product_name:string|null,shared_products?:unknown})=>[row.product_name,...(Array.isArray(row.shared_products)?row.shared_products.map(x=>x.product_name):[])].filter(Boolean).join(" · ")||null;
+   const items=[{id:invite.id,product_name:label(invite),product_image_url:invite.product_image_url,answered:!!existing},...(children||[]).map(x=>({id:x.id,product_name:label(x),product_image_url:x.product_image_url,answered:Array.isArray(x.customer_reviews)?x.customer_reviews.length>0:!!x.customer_reviews}))];
    const pending=items.filter(x=>!x.answered);
-   if(action==="view") return json(req,{customerName:invite.customer_name,productName:invite.product_name,productImageUrl:invite.product_image_url,submitted:!pending.length,expired:new Date(invite.expires_at).getTime()<Date.now(),experienceAlreadyRated:!!existing,items:(children||[]).length?pending.map(x=>({id:x.id,name:x.product_name,imageUrl:x.product_image_url})):undefined});
+   if(action==="view") return json(req,{customerName:invite.customer_name,productName:label(invite),productImageUrl:invite.product_image_url,submitted:!pending.length,expired:new Date(invite.expires_at).getTime()<Date.now(),experienceAlreadyRated:!!existing,items:(children||[]).length?pending.map(x=>({id:x.id,name:x.product_name,imageUrl:x.product_image_url})):undefined});
    if((children||[]).length){
      ensure(new Date(invite.expires_at).getTime()>=Date.now(),"Este convite expirou.");
      const answers=body.items as {id:string,rating:number,comment:string}[];
@@ -338,9 +394,12 @@ Deno.serve(async (req:Request) => {
    return json(req,{ok:true});
   }
   if(action==="published"){
-   const {data,error}=await db.from("customer_reviews").select("id,public_name,product_rating,experience_rating,comment,photo_path,publish_photo,created_at,review_invitations(product_name,product_image_url)").eq("status","published").order("created_at",{ascending:false}).limit(60);
+   const {data,error}=await db.from("customer_reviews").select("id,public_name,product_rating,experience_rating,comment,photo_path,publish_photo,created_at,review_invitations(product_name,product_image_url,shared_products)").eq("status","published").order("created_at",{ascending:false}).limit(60);
    if(error) throw error;
-   return json(req,{data:(data||[]).map((review)=>({...review,photo_path:review.publish_photo?review.photo_path:null}))});
+   return json(req,{data:(data||[]).map((review)=>{
+     const inv=review.review_invitations as unknown as {product_name:string,product_image_url:string|null,shared_products?:{product_name:string,product_image_url:string|null,photo_path?:string,publish_photo?:boolean}[]};
+     return {...review,photo_path:review.publish_photo?review.photo_path:null,review_invitations:{...inv,shared_products:(inv?.shared_products||[]).map(x=>({product_name:x.product_name,product_image_url:x.product_image_url,photo_path:x.publish_photo?x.photo_path:null,publish_photo:x.publish_photo===true}))}};
+   })});
   }
   throw new ApiError(404,"invalid_action","Operação desconhecida.");
  }catch(e){return handleError(req,e);}
