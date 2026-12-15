@@ -103,7 +103,7 @@ export function setupReviews({supabase,config,openDrawer,closeDrawer,sessionLink
   function getFiltered() {
     const search=byId('reviews-search').value.trim().toLocaleLowerCase('pt-PT');
     const status=byId('reviews-status').value,channel=byId('reviews-channel').value;
-    return rows.filter(r=>(status==='all'||statusOf(r)===status)&&(channel==='all'||r.channel===channel)&&(!search||[r.customer_name,r.product_name,r.channel,reviewOf(r)?.public_name].some(x=>String(x||'').toLocaleLowerCase('pt-PT').includes(search))));
+    return rows.filter(r=>(status==='all'||statusOf(r)===status)&&(channel==='all'||r.channel===channel)&&(!search||[r.customer_name,r.product_name,...(r.shared_products||[]).map(x=>x.product_name),r.channel,reviewOf(r)?.public_name].some(x=>String(x||'').toLocaleLowerCase('pt-PT').includes(search))));
   }
   function render() {
     const entries=getFiltered();
@@ -111,7 +111,7 @@ export function setupReviews({supabase,config,openDrawer,closeDrawer,sessionLink
     byId('reviews-body').innerHTML=entries.length?entries.map(r=>{
       const v=reviewOf(r);
       return '<tr data-review-row="'+esc(r.id)+'" tabindex="0" role="button" aria-label="Ver avaliação de '+esc(r.customer_name)+'">'+
-        '<td><strong>'+esc(r.customer_name)+'</strong></td><td>'+esc(r.product_name||'Por associar')+(groupOf(r).length>1?'<small style="display:block">Mesmo convite · '+groupOf(r).length+' artigos</small>':'')+'</td>'+
+        '<td><strong>'+esc(r.customer_name)+'</strong></td><td>'+esc([r.product_name,...(r.shared_products||[]).map(x=>x.product_name)].filter(Boolean).join(' · ')||'Por associar')+(groupOf(r).length>1?'<small style="display:block">Mesmo convite · '+groupOf(r).length+' artigos</small>':'')+'</td>'+
         '<td>'+esc(channels[r.channel]||r.channel)+'</td><td>'+rating(v?.product_rating)+'</td>'+
         '<td>'+rating(v?.experience_rating)+'</td><td>'+badge(statusOf(r))+'</td>'+
         '<td>'+date(v?.created_at||r.created_at)+'</td></tr>';
@@ -166,7 +166,7 @@ export function setupReviews({supabase,config,openDrawer,closeDrawer,sessionLink
       '<form id="reviews-associate-form" class="reviews-create-form">'+
       productSelect(row.product_name||'')+
       '<label>Nome do artigo personalizado<input name="productName" maxlength="150" value="'+esc(row.product_name||'')+'"></label>'+
-      (v?'<label>Adicionar fotografia deste artigo (opcional, JPG ou PNG até 2 MB)<input type="file" name="reviewPhoto" accept="image/jpeg,image/png"></label><label class="reviews-hint"><input type="checkbox" name="publishPhoto" value="true"> Mostrar a nova fotografia publicamente no site</label>':'')+
+      (v?'<label>Adicionar fotografia de '+esc(row.product_name||'este artigo')+' (opcional, JPG ou PNG até 2 MB)<input type="file" name="reviewPhoto" accept="image/jpeg,image/png"></label><label class="reviews-hint"><input type="checkbox" name="publishPhoto" value="true"> Mostrar a nova fotografia publicamente no site</label>':'')+
       '<button type="submit">Guardar associação</button><p class="error" id="reviews-associate-error"></p></form></div>';
     const shared=Array.isArray(row.shared_products)?row.shared_products:[];
     const sharedHtml=shared.length?'<div class="detail-section"><h3>Artigos com a mesma avaliação</h3><p class="reviews-hint">O artigo principal tem a fotografia na secção acima. Cada artigo adicional tem a sua fotografia independente.</p>'+shared.map((p,i)=>'<div class="detail-section"><strong>'+esc(p.product_name)+'</strong>'+(p.photo_path?'<img class="reviews-preview" alt="Fotografia deste artigo" src="'+esc(config.supabaseUrl+'/storage/v1/object/public/customer-review-photos/'+encodeURIComponent(p.photo_path))+'">':'')+(v?'<form class="reviews-create-form" data-shared-photo="'+i+'"><label>Fotografia de '+esc(p.product_name)+'<input type="file" name="photo" accept="image/jpeg,image/png" required></label><label class="reviews-hint"><input type="checkbox" name="publishPhoto" '+(p.publish_photo?'checked':'')+'> Autorizada para publicação no site</label><button type="submit">Guardar fotografia deste artigo</button><p class="error" role="alert"></p></form>':'<p class="reviews-hint">Podes adicionar a fotografia quando receberes a avaliação.</p>')+'</div>').join('')+'</div>':'';
