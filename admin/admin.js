@@ -307,13 +307,26 @@ function orderReceivedAmount(order) {
     ? (order.payment_status === 'paid' ? Number(order.total_amount || 0) : Number(order.manual_received_amount || 0))
     : (order.payment_status === 'paid' ? Number(order.payments?.[0]?.gross_amount ?? order.total_amount) : 0);
 }
-function orderPaymentBadge(order) {
+function orderPaymentStage(order) {
   if (order.payment_provider === 'manual' && order.payment_status === 'unpaid') {
     const received = Number(order.manual_received_amount || 0);
     const total = Number(order.total_amount || 0);
-    if (received > 0 && received < total) return badge(Math.abs(received * 2 - total) <= 1 ? 'half_paid' : 'partially_paid');
+    if (received > 0 && received < total) return Math.abs(received * 2 - total) <= 1 ? 'half_paid' : 'partially_paid';
   }
-  return badge(order.payment_status);
+  return order.payment_status;
+}
+function orderPaymentBadge(order) {
+  return badge(orderPaymentStage(order));
+}
+function paymentStatusDot(row, project=false) {
+  const state=project && !row.manual_personalized ? projectPaymentStage(row) : orderPaymentStage(row);
+  const labels={paid:'Pago',unpaid:'Por pagar',half_paid:'50% pago',partially_paid:'Pago parcialmente',deposit_paid:'Sinal recebido',no_quote:'Sem orçamento',processing:'Pagamento em processamento',failed:'Pagamento falhado',cancelled:'Pagamento cancelado',refunded:'Reembolsado',partially_refunded:'Parcialmente reembolsado'};
+  const partial=['half_paid','partially_paid','deposit_paid'].includes(state);
+  const color=state==='paid'?'#30965b':partial?'#e8b52d':['unpaid','failed'].includes(state)?'#d34b55':'#9c949a';
+  const label=labels[state]||'Estado do pagamento por confirmar';
+  const description=row.payment_needs_confirmation ? label+' · Valor anterior por confirmar' : label;
+  if(state==='no_quote')return '<span title="'+esc(description)+'" aria-label="'+esc(description)+'">—</span>';
+  return '<span role="img" aria-label="'+esc(description)+'" title="'+esc(description)+'" style="display:inline-block;width:11px;height:11px;border-radius:50%;background:'+color+';vertical-align:middle"></span>';
 }
 function date(value) { return value ? new Intl.DateTimeFormat('pt-PT', { dateStyle: 'short', timeStyle: 'short' }).format(new Date(value)) : '—'; }
 function esc(value) { return String(value == null ? '' : value).replace(/[&<>"']/g, char => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[char])); }
@@ -1167,7 +1180,7 @@ function renderOrderRows(allRows) {
       : testFilter === 'real'
         ? `<td class="test-selection-cell">${isDeletableDraft(row) ? `<input type="checkbox" data-select-draft="${esc(row.id)}" aria-label="Selecionar rascunho ${esc(row.order_number)}" ${selectedDraftOrders.has(row.id) ? 'checked' : ''}>` : ''}</td>`
         : '';
-    return `<tr data-order="${row.id}">${selector}<td><strong>${esc(row.order_number)}</strong>${isNewOrder(row) ? ' <span class="new-tag">Nova</span>' : ''}<br>${esc(payment.provider_payment_id || '—')}</td><td>${esc(({website:'Site',whatsapp:'WhatsApp',instagram:'Instagram',other:'Outro'})[row.sales_channel] || 'Site')}${row.is_test ? ' · Teste' : ''}</td><td>${esc(row.customer_name || '—')}<br>${esc(row.customer_email || '')}</td><td>${badge(row.order_status)}</td><td>${orderPaymentBadge(row)}</td><td>${money(grossAmount, row.currency)}</td><td>${feeAmount == null ? '—' : money(feeAmount,row.currency)}</td><td>${netAmount == null ? '—' : money(netAmount,row.currency)}</td><td>${deliverySummary(row)}</td><td>${reviewStatusHtml(row)}</td><td>${date(row.created_at)}</td>${showCleanup ? `<td>${!['paid','processing','partially_refunded','refunded'].includes(row.payment_status) && !row.paid_at && !Number(row.manual_received_amount || 0) ? `<button type="button" class="delete-order-button" data-delete-order="${esc(row.id)}" data-order-number="${esc(row.order_number)}" aria-label="Eliminar encomenda ${esc(row.order_number)}">Eliminar</button>` : '—'}</td>` : ''}</tr>`;
+    return `<tr data-order="${row.id}">${selector}<td><strong>${esc(row.order_number)}</strong>${isNewOrder(row) ? ' <span class="new-tag">Nova</span>' : ''}<br>${esc(payment.provider_payment_id || '—')}</td><td>${esc(({website:'Site',whatsapp:'WhatsApp',instagram:'Instagram',other:'Outro'})[row.sales_channel] || 'Site')}${row.is_test ? ' · Teste' : ''}</td><td>${esc(row.customer_name || '—')}<br>${esc(row.customer_email || '')}</td><td>${badge(row.order_status)}</td><td>${paymentStatusDot(row)}</td><td>${money(grossAmount, row.currency)}</td><td>${feeAmount == null ? '—' : money(feeAmount,row.currency)}</td><td>${netAmount == null ? '—' : money(netAmount,row.currency)}</td><td>${deliverySummary(row)}</td><td>${reviewStatusHtml(row)}</td><td>${date(row.created_at)}</td>${showCleanup ? `<td>${!['paid','processing','partially_refunded','refunded'].includes(row.payment_status) && !row.paid_at && !Number(row.manual_received_amount || 0) ? `<button type="button" class="delete-order-button" data-delete-order="${esc(row.id)}" data-order-number="${esc(row.order_number)}" aria-label="Eliminar encomenda ${esc(row.order_number)}">Eliminar</button>` : '—'}</td>` : ''}</tr>`;
   }).join('');
   labelMobileTableCells();
   document.querySelectorAll('[data-order]').forEach(row => row.addEventListener('click', () => openOrder(row.dataset.order)));
@@ -1262,7 +1275,7 @@ function renderProjectRows(allRows) {
       <td>${esc(channel)}</td>
       <td>${esc(row.customer_name)}<br>${esc(row.customer_email||'')}</td>
       <td>${row.manual_personalized && row.order_status==='draft' ? '<span class="status-badge">Em orçamento</span>' : badge(row.fulfillment_status)}</td>
-      <td>${row.manual_personalized ? orderPaymentBadge(row) : projectPaymentBadge(row)}${row.payment_needs_confirmation && received > 0 ? '<small class="project-row-subtitle">Valor anterior por confirmar</small>' : ''}</td>
+      <td>${paymentStatusDot(row,true)}${row.payment_needs_confirmation && received > 0 ? '<small class="project-row-subtitle">Valor anterior por confirmar</small>' : ''}</td>
       <td>${quote ? money(gross,quote.currency) : '—'}</td>
       <td>${feeAmount == null ? '—' : money(feeAmount,quote?.currency||row.currency)}</td>
       <td>${netAmount == null ? '—' : money(netAmount,quote?.currency||row.currency)}</td>
