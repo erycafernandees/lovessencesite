@@ -27,7 +27,7 @@ function renderHome(entries){
    home.appendChild(article);
  }
 }
-function update(){const name=document.querySelector('#pd-name')?.textContent||'';if(name)panel('le-reviews-product','O que dizem sobre esta peça ♡',reviews.filter(r=>norm(r.review_invitations?.product_name)===norm(name)).slice(0,4));renderHome(reviews.slice(0,12))}
+function update(){const name=document.querySelector('#pd-name')?.textContent||'';if(name)panel('le-reviews-product','O que dizem sobre esta peça ♡',reviews.flatMap(r=>{const inv=r.review_invitations||{};if(norm(inv.product_name)===norm(name))return [r];const p=(inv.shared_products||[]).find(x=>norm(x.product_name)===norm(name));return p?[{...r,photo_path:p.photo_path||null,publish_photo:p.publish_photo===true,review_invitations:p}]:[]}).slice(0,4));renderHome(reviews.slice(0,12))}
 async function init(){try{const response=await fetch(cfg.supabaseUrl+'/functions/v1/customer-reviews',{method:'POST',headers:{'Content-Type':'application/json',apikey:cfg.supabaseAnonKey},body:JSON.stringify({action:'published'})});if(!response.ok)return;const d=await response.json();reviews=Array.isArray(d.data)?d.data:[];update();const heading=document.querySelector('#pd-name');if(heading)new MutationObserver(update).observe(heading,{childList:true,characterData:true,subtree:true})}catch(e){/* A loja continua funcional sem avaliações. */}}
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',init,{once:true});else init();
 })();
