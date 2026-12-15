@@ -39,10 +39,117 @@ document.getElementById('admin-tests').addEventListener('change', event => { tes
 let currentRows = [];
 function filterRows(rows) {
   const q = searchTerm.trim().toLocaleLowerCase('pt-PT');
-  return rows.filter(row => (currentView !== 'orders' || ((testFilter === 'all' || Boolean(row.is_test) === (testFilter === 'test')) && (!channelFilter || row.sales_channel === channelFilter))) && (!statusFilter || (currentView === 'orders' ? row.order_status : row.fulfillment_status) === statusFilter) && (!q || [row.order_number,row.project_number,row.customer_name,row.customer_email,row.customer_phone,row.customer_nif,row.nif,row.sales_channel,row.order_status,row.fulfillment_status,row.payment_status,row.delivery_tracking_code,row.project_type].some(value => String(value || '').toLocaleLowerCase('pt-PT').includes(q))));
+  return rows.filter(row => (!reviewFilter || reviewState(row) === reviewFilter) && (currentView !== 'orders' || ((testFilter === 'all' || Boolean(row.is_test) === (testFilter === 'test')) && (!channelFilter || row.sales_channel === channelFilter))) && (!statusFilter || (currentView === 'orders' ? row.order_status : row.fulfillment_status) === statusFilter) && (!q || [row.order_number,row.project_number,row.customer_name,row.customer_email,row.customer_phone,row.customer_nif,row.nif,row.sales_channel,row.order_status,row.fulfillment_status,row.payment_status,row.delivery_tracking_code,row.project_type].some(value => String(value || '').toLocaleLowerCase('pt-PT').includes(q))));
 }
 document.getElementById('crm-global-search').addEventListener('input', event => { searchTerm = event.target.value; renderFilteredRows(); });
 function renderFilteredRows() { if (currentView === 'orders') renderOrderRows(currentRows); else renderProjectRows(currentRows); }
+
+
+/* Avaliações por encomenda: a API administrativa valida conclusão e unicidade. */
+let linkedReviewRows = [], linkedReviewsAvailable = false;
+const reviewLinksThisSession = new Map();
+let reviewFilter = '';
+const reviewFilterLabel = document.createElement('label');
+reviewFilterLabel.textContent = 'Avaliação';
+reviewFilterLabel.innerHTML += '<select id="admin-review-filter"><option value="">Todas</option><option value="request">Avaliações por solicitar</option><option value="generated">Link gerado, por enviar</option><option value="sent">Convite enviado</option><option value="received">Avaliação recebida</option></select>';
+document.getElementById('admin-status').closest('label').after(reviewFilterLabel);
+document.getElementById('admin-review-filter').addEventListener('change',e=>{reviewFilter=e.target.value;renderFilteredRows();});
+async function linkedReviewApi(action,extra={}) {
+  const {data:{session}}=await supabase.auth.getSession();
+  if(!session) throw Error('A sessão terminou. Volta a entrar no CRM.');
+  const res=await fetch(config.supabaseUrl+'/functions/v1/customer-reviews',{
+    method:'POST',headers:{'Content-Type':'application/json',apikey:config.supabaseAnonKey,Authorization:'Bearer '+session.access_token},
+    body:JSON.stringify({action,...extra})
+  });
+  const result=await res.json().catch(()=>({}));
+  if(!res.ok) throw Error(result.message||'Não foi possível concluir a operação.');
+  return result;
+}
+async function refreshLinkedReviews(){
+  try{
+    const response=await linkedReviewApi('list');
+    linkedReviewRows=Array.isArray(response.data)?response.data:[];
+    linkedReviewsAvailable=linkedReviewRows.length<250;
+  }catch(error){linkedReviewsAvailable=false;console.warn('Estado das avaliações indisponível:',error);}
+}
+function associatedReview(row){
+  const isProject=!!row.project_number&&!row.manual_personalized&&!row.order_number;
+  const projectId=isProject?row.id:row.project_request_id;
+  const orderIds=isProject?(row.orders||[]).map(o=>o.id).filter(Boolean):[row.id];
+  return linkedReviewRows.find(r=>(r.order_id&&orderIds.includes(r.order_id))||(projectId&&r.project_request_id===projectId));
+}
+function completedForReview(row){
+  return !row.is_test&&(row.order_status||row.fulfillment_status)==='completed';
+}
+function reviewState(row){
+  if(!completedForReview(row))return '';
+  const invite=associatedReview(row);
+  if(!invite)return linkedReviewsAvailable?'request':'unknown';
+  const review=Array.isArray(invite.customer_reviews)?invite.customer_reviews[0]:invite.customer_reviews;
+  return review?'received':invite.sent_at?'sent':'generated';
+}
+const reviewStateLabels={request:'Avaliação por solicitar',generated:'Link gerado · por enviar',sent:'Convite enviado',received:'Avaliação recebida',unknown:'Avaliação por confirmar'};
+function reviewStatusHtml(row){
+  const state=reviewState(row);
+  if(!state)return '';
+  const color=state==='received'?'#23764b':state==='generated'||state==='sent'?'#925b12':'inherit';
+  return '<small class="project-row-subtitle" style="color:'+color+'">'+reviewStateLabels[state]+'</small>';
+}
+function reviewPanelHtml(row){
+  return completedForReview(row)?'<div class="detail-section" id="linked-review-panel"><h3>Avaliação da encomenda</h3><p>A carregar estado…</p></div>':'';
+}
+function reviewMessage(name,url){
+  const first=String(name||'').trim().split(/\s+/)[0];
+  return (first?'Olá, '+first+'!':'Olá!')+' 🤍 Espero que tenha gostado da sua encomenda tanto quanto eu gostei de a preparar! Se puder partilhar um bocadinho da sua experiência com a Love Essences, ficarei muito feliz. 🥰\n\n'+url+'\n\nMuito obrigada pelo carinho e pela confiança!';
+}
+async function bindLinkedReview(row,kind){
+  const panel=document.getElementById('linked-review-panel');
+  if(!panel)return;
+  await refreshLinkedReviews();
+  if(!panel.isConnected)return;
+  const render=()=>{
+    if(!panel.isConnected)return;
+    const invite=associatedReview(row), state=reviewState(row);
+    const url=invite&&reviewLinksThisSession.get(invite.id);
+    panel.innerHTML='<h3>Avaliação da encomenda</h3><p><strong>'+esc(reviewStateLabels[state]||'Estado por confirmar')+'</strong></p><p class="error" data-review-error role="alert"></p>';
+    const feedback=panel.querySelector('[data-review-error]');
+    const add=(label,fn)=>{const b=document.createElement('button');b.type='button';b.className='secondary';b.textContent=label;b.style.marginRight='.4rem';b.style.marginTop='.4rem';b.onclick=async()=>{b.disabled=true;feedback.textContent='';try{await fn(b);}catch(e){if(feedback.isConnected)feedback.textContent=e.message||'Não foi possível concluir a operação.';}finally{if(b.isConnected)b.disabled=false;}};panel.append(b);return b;};
+    if(state==='unknown'){add('Atualizar estado',async()=>{await refreshLinkedReviews();render();});return;}
+    if(state==='received')return;
+    if(!invite){
+      const possible=linkedReviewRows.some(r=>!r.order_id&&!r.project_request_id&&row.customer_name&&String(r.customer_name||'').trim().toLowerCase()===String(row.customer_name).trim().toLowerCase());
+      if(possible){const note=document.createElement('p');note.textContent='Já existe um convite manual com este nome. Confirma na área de avaliações antes de criar outro.';panel.append(note);}
+      const name=document.createElement('input');name.placeholder='Nome da cliente';name.maxLength=100;name.value=row.customer_name||'';name.setAttribute('aria-label','Nome da cliente');name.required=true;
+      if(!row.customer_name)panel.append(name);
+      const channel=document.createElement('select');channel.setAttribute('aria-label','Canal de envio');
+      for(const [v,l] of [['instagram','Instagram'],['whatsapp','WhatsApp'],['website','Site'],['other','Outro']]){const opt=document.createElement('option');opt.value=v;opt.textContent=l;channel.append(opt);}
+      channel.value=['instagram','whatsapp','website','other'].includes(row.sales_channel)?row.sales_channel:'instagram';
+      panel.append(channel);
+      add('Gerar link de avaliação',async()=>{
+        if(possible&&!window.confirm('Existe um convite manual com este nome. Confirmas que é para uma encomenda diferente?'))return;
+        if(!name.value.trim())throw Error('Indica o nome da cliente.');
+        const response=await linkedReviewApi('create',{customerName:name.value.trim(),channel:channel.value,...(kind==='project'?{projectRequestId:row.id}:{orderId:row.id})});
+        reviewLinksThisSession.set(response.id,response.url);
+        await refreshLinkedReviews();render();renderFilteredRows();
+      });
+      return;
+    }
+    if(url){
+      const link=document.createElement('p');link.className='reviews-link';link.textContent=url;link.style.overflowWrap='anywhere';panel.append(link);
+      const copy=async(value,b)=>{try{await navigator.clipboard.writeText(value);b.textContent='Copiado!';}catch{window.prompt('Copia o texto:',value);}};
+      add('Copiar link',b=>copy(url,b));
+      add('Copiar mensagem',b=>copy(reviewMessage(invite.customer_name,url),b));
+      const wa=document.createElement('a');wa.className='secondary';wa.target='_blank';wa.rel='noopener noreferrer';
+      let phone=String(row.customer_phone||'').replace(/\D/g,'');if(phone.length===9)phone='351'+phone;else if(phone.startsWith('00'))phone=phone.slice(2);
+      wa.href='https://wa.me/'+(phone.length>=10&&phone.length<=15?phone:'')+'?text='+encodeURIComponent(reviewMessage(invite.customer_name,url));
+      wa.textContent='Abrir WhatsApp';wa.style.display='inline-block';wa.style.margin='.4rem';panel.append(wa);
+    }else{
+      const note=document.createElement('p');note.textContent='O link foi apresentado no momento da criação e não fica guardado em texto simples. Consulta a mensagem original, se já o copiaste.';panel.append(note);
+    }
+    if(!invite.sent_at)add('Marcar convite como enviado',async()=>{await linkedReviewApi('mark_sent',{invitationId:invite.id});await refreshLinkedReviews();render();renderFilteredRows();});
+  };
+  render();
+}
 
 let pendingFactorId = null;
 let pendingChallengeId = null;
@@ -831,6 +938,7 @@ document.querySelectorAll('.tabs button[data-view]').forEach(button => button.ad
   if (isReviews) { reviewsWorkspace.load(); return; }
   if (isPromotions) { promotionsWorkspace.load(); return; }
   statusFilter = '';
+  reviewFilter = ''; document.getElementById('admin-review-filter').value = '';
   updateStatusOptions();
   loadView();
 }));
@@ -957,6 +1065,7 @@ async function loadView() {
 }
 
 async function loadOrders() {
+  await refreshLinkedReviews();
   document.getElementById('summary-grid').classList.remove('projects-summary');
   const orders = new Map();
   let page = 1;
@@ -1008,7 +1117,7 @@ function renderOrderRows(allRows) {
       : testFilter === 'real'
         ? `<td class="test-selection-cell">${isDeletableDraft(row) ? `<input type="checkbox" data-select-draft="${esc(row.id)}" aria-label="Selecionar rascunho ${esc(row.order_number)}" ${selectedDraftOrders.has(row.id) ? 'checked' : ''}>` : ''}</td>`
         : '';
-    return `<tr data-order="${row.id}">${selector}<td><strong>${esc(row.order_number)}</strong>${isNewOrder(row) ? ' <span class="new-tag">Nova</span>' : ''}<br>${esc(payment.provider_payment_id || '—')}</td><td>${esc(({website:'Site',whatsapp:'WhatsApp',instagram:'Instagram',other:'Outro'})[row.sales_channel] || 'Site')}${row.is_test ? ' · Teste' : ''}</td><td>${esc(row.customer_name || '—')}<br>${esc(row.customer_email || '')}</td><td>${badge(row.order_status)}</td><td>${orderPaymentBadge(row)}</td><td>${money(grossAmount, row.currency)}</td><td>${feeAmount == null ? '—' : money(feeAmount,row.currency)}</td><td>${netAmount == null ? '—' : money(netAmount,row.currency)}</td><td>${deliverySummary(row)}</td><td>${date(row.created_at)}</td>${showCleanup ? `<td>${!['paid','processing','partially_refunded','refunded'].includes(row.payment_status) && !row.paid_at && !Number(row.manual_received_amount || 0) ? `<button type="button" class="delete-order-button" data-delete-order="${esc(row.id)}" data-order-number="${esc(row.order_number)}" aria-label="Eliminar encomenda ${esc(row.order_number)}">Eliminar</button>` : '—'}</td>` : ''}</tr>`;
+    return `<tr data-order="${row.id}">${selector}<td><strong>${esc(row.order_number)}</strong>${isNewOrder(row) ? ' <span class="new-tag">Nova</span>' : ''}<br>${esc(payment.provider_payment_id || '—')}</td><td>${esc(({website:'Site',whatsapp:'WhatsApp',instagram:'Instagram',other:'Outro'})[row.sales_channel] || 'Site')}${row.is_test ? ' · Teste' : ''}</td><td>${esc(row.customer_name || '—')}<br>${esc(row.customer_email || '')}</td><td>${badge(row.order_status)}${reviewStatusHtml(row)}</td><td>${orderPaymentBadge(row)}</td><td>${money(grossAmount, row.currency)}</td><td>${feeAmount == null ? '—' : money(feeAmount,row.currency)}</td><td>${netAmount == null ? '—' : money(netAmount,row.currency)}</td><td>${deliverySummary(row)}</td><td>${date(row.created_at)}</td>${showCleanup ? `<td>${!['paid','processing','partially_refunded','refunded'].includes(row.payment_status) && !row.paid_at && !Number(row.manual_received_amount || 0) ? `<button type="button" class="delete-order-button" data-delete-order="${esc(row.id)}" data-order-number="${esc(row.order_number)}" aria-label="Eliminar encomenda ${esc(row.order_number)}">Eliminar</button>` : '—'}</td>` : ''}</tr>`;
   }).join('');
   labelMobileTableCells();
   document.querySelectorAll('[data-order]').forEach(row => row.addEventListener('click', () => openOrder(row.dataset.order)));
@@ -1042,6 +1151,7 @@ function renderOrderRows(allRows) {
 }
 
 async function loadProjects() {
+  await refreshLinkedReviews();
   document.getElementById('cleanup-tools').open = false;
   document.getElementById('cleanup-tools').hidden = true;
   selectedTestOrders.clear();
@@ -1098,7 +1208,7 @@ function renderProjectRows(allRows) {
     return `<tr ${row.manual_personalized ? 'data-manual-order' : 'data-project'}="${row.id}">
       <td><strong>${esc(row.project_number)}</strong>${(row.manual_personalized ? isNewOrder(row) : isNewProject(row)) ? ' <span class="new-tag">Novo</span>' : ''}<small class="project-row-subtitle">${esc(row.project_type)}</small></td>
       <td>${esc(row.customer_name)}<br>${esc(row.customer_email||'')}</td>
-      <td>${row.manual_personalized && row.order_status==='draft' ? '<span class="status-badge">Em orçamento</span>' : badge(row.fulfillment_status)}</td>
+      <td>${row.manual_personalized && row.order_status==='draft' ? '<span class="status-badge">Em orçamento</span>' : badge(row.fulfillment_status)}${reviewStatusHtml(row)}</td>
       <td>${row.manual_personalized ? orderPaymentBadge(row) : projectPaymentBadge(row)}${row.payment_needs_confirmation && received > 0 ? '<small class="project-row-subtitle">Valor anterior por confirmar</small>' : ''}</td>
       <td>${quote ? money(gross) : '—'}</td>
       <td>${quote ? money(received) : '—'}</td>
@@ -1420,6 +1530,7 @@ async function openOrder(id) {
         </div>
         ${paymentEditor}
       </div>
+      ${reviewPanelHtml(order)}
       ${deliveryFormHtml(order)}
       <div class="detail-section"><h3>Detalhes financeiros — ${order.payment_provider === 'manual' ? 'manual' : 'Stripe'}</h3><div class="detail-grid">${order.payment_provider === 'manual' ? '' : `<p><strong>Payment Intent</strong>${esc(payment.provider_payment_id || '—')}</p><p><strong>Charge</strong>${esc(payment.provider_charge_id || '—')}</p>`}<p><strong>Bruto</strong>${money(grossAmount,order.currency)}</p><p><strong>Taxas</strong>${feeAmount==null?'—':money(feeAmount,order.currency)}</p><p><strong>Líquido recebido</strong>${netAmount==null?'—':money(netAmount,order.currency)}</p><p><strong>Reembolsos</strong>${money(payment.refunded_amount,order.currency)}</p></div></div>
       ${order.payment_provider === 'manual' ? `<div class="detail-section"><h3>Dados da encomenda</h3>
@@ -1447,6 +1558,7 @@ async function openOrder(id) {
       <div class="detail-section"><h3>Ficheiros privados</h3>${filesHtml(order.attachments)}</div>`);
     document.getElementById('order-status-form').addEventListener('submit', async event => { event.preventDefault(); await adminApi('update-order',{id,orderStatus:new FormData(event.currentTarget).get('status')}); await openOrder(id); await loadView(); });
     bindDeliveryForm(order,'order',id);
+    bindLinkedReview(order,'order');
     const itemEditForm=document.getElementById('order-edit-form');
     if(itemEditForm) bindManualLines(itemEditForm,itemEditForm.querySelector('.manual-add-line'));
     const paymentForm = document.getElementById('order-payment-form');
@@ -1589,6 +1701,7 @@ async function openProject(id) {
           ? '<p class="legacy-payment-note">O valor recebido foi importado do antigo estado “Pago” e do orçamento. Confirma-o no formulário para retirar este aviso.</p>' : ''}
         ${projectPaymentEditor}
       </div>
+      ${reviewPanelHtml(project)}
       ${deliveryFormHtml(project)}
       <div class="detail-section"><h3>Ficheiros privados</h3>${filesHtml(project.attachments)}</div>
       <div class="detail-section" id="project-quote-section"><h3>Orçamento e notas</h3>
@@ -1597,6 +1710,7 @@ async function openProject(id) {
       <div class="project-quote-subsection"><h4>Orçamentos guardados</h4>${(project.quotes||[]).map(q=>`<div class="quote-history-entry"><p><strong>v${q.version}</strong> · ${badge(q.status)} · ${money(q.total_amount,q.currency)} · válido até ${esc(q.valid_until||'—')}</p>${q.status==='draft'?`${(project.attachments||[]).filter(f=>f.quote_id===q.id).map(f=>`<p>${esc(f.original_name)} · ${f.status==='verified'?'Anexado':'Por concluir'} <button type="button" data-remove-mockup="${esc(f.id)}">Remover</button></p>`).join('')}<label>Mockups visuais (JPG/PNG, até 10 MB por imagem)<input type="file" accept="image/jpeg,image/png" multiple data-quote-mockups="${esc(q.id)}"></label><span role="status" data-mockup-feedback="${esc(q.id)}"></span><button type="button" class="secondary" data-send-quote="${esc(q.id)}">Enviar orçamento</button><button type="button" class="delete-order-button" data-delete-draft-quote="${esc(q.id)}" data-quote-version="${esc(q.version)}">Eliminar</button>`:`<button type="button" class="secondary" data-view-quote-email="${esc(q.id)}">Ver email enviado</button>`}</div>`).join('')||'<p>Nenhum orçamento guardado.</p>'}</div>
       </div>`);
     bindDeliveryForm(project,'project',id);
+    bindLinkedReview(project,'project');
     async function saveProjectNotes() {
       const notes = document.getElementById('project-admin-notes').value.trim();
       if (notes !== (project.admin_notes || '').trim()) {
