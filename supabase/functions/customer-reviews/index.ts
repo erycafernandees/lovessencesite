@@ -142,6 +142,15 @@ Deno.serve(async (req:Request) => {
       if(order_id&&(existing||[]).some(x=>x.order_id===order_id))order_id=null;
       if(project_request_id&&(existing||[]).some(x=>x.project_request_id===project_request_id))project_request_id=null;
     }
+    if(body.useExistingItem===true){
+      ensure(!base!.order_id&&!base!.project_request_id,"Este artigo já tem uma encomenda associada.");
+      const record=group?.find(x=>x.id===base!.id);
+      ensure(record&&!(Array.isArray(record.customer_reviews)?record.customer_reviews.length:record.customer_reviews),"Não podes substituir um artigo que já recebeu avaliação.");
+      const {data,error}=await db.from("review_invitations").update({product_name,product_image_url,order_id,project_request_id}).eq("id",base!.id).is("order_id",null).is("project_request_id",null).select("id").maybeSingle();
+      if(error)throw error;
+      ensure(data,"O artigo foi alterado. Atualiza o CRM.");
+      return json(req,{ok:true,id:data!.id});
+    }
     const {data,error}=await db.from("review_invitations").insert({parent_invitation_id:rootId,customer_name:root!.customer_name,channel:root!.channel,expires_at:root!.expires_at,sent_at:root!.sent_at,product_name,product_image_url,order_id,project_request_id,token_hash:await sha256(randomToken())}).select("id").single();
     if(error)throw error;
     return json(req,{ok:true,id:data.id});
@@ -212,6 +221,13 @@ Deno.serve(async (req:Request) => {
     const productCode=cleanText(body.productCode,100);
     let productName:string|null=null;
     let productImageUrl:string|null=null;
+    if(!productCode){
+      const {data,error}=await db.from("review_invitations").select("product_name,product_image_url").eq("id",invitationId).maybeSingle();
+      if(error)throw error;
+      if(!data)throw new ApiError(404,"missing","Convite não encontrado.");
+      productName=cleanText(body.productName,150)||data.product_name;
+      productImageUrl=productName===data.product_name?data.product_image_url:null;
+    }
     if(productCode){
       const {data:product,error:productError}=await db.from("products").select("name,image_path").eq("code",productCode).eq("active",true).maybeSingle();
       if(productError) throw productError;
