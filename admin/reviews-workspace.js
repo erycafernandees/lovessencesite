@@ -37,16 +37,16 @@ export function setupReviews({supabase,config,openDrawer,closeDrawer,sessionLink
     if(row.source_origin==='existing_testimonial')return '';
     const group=groupOf(row),root=group.find(x=>!x.parent_invitation_id)||row;
     const url=sessionLinks.get(root.id);
-    return '<div class="detail-section"><h3>Editar convite · '+group.length+' '+(group.length===1?'artigo':'artigos')+'</h3>'+
-      '<p class="reviews-hint">O link original mantém-se. Cada artigo tem uma avaliação e fotografia próprias. Se já houve resposta, nunca alteramos as classificações nem os comentários da cliente.</p>'+
+    return '<div class="detail-section"><h3>Editar convite · '+(group.length+group.reduce((n,x)=>n+(x.shared_products?.length||0),0))+' artigo(s)'+'</h3>'+
+      '<p class="reviews-hint">O link original mantém-se. Podes associar a mesma avaliação a vários artigos, com uma fotografia própria para cada um. As classificações e os comentários originais mantêm-se.</p>'+
       (url?'<p class="reviews-link" style="overflow-wrap:anywhere">'+esc(url)+'</p><button class="secondary" type="button" id="group-copy-link">Copiar link original</button>':'')+
-      '<div>'+group.map((item,i)=>'<p><strong>'+esc(item.product_name||'Artigo '+(i+1)+' · por identificar')+'</strong> · '+badge(statusOf(item))+
+      '<div>'+group.map((item,i)=>'<p><strong>'+esc([item.product_name,...(item.shared_products||[]).map(x=>x.product_name)].filter(Boolean).join(' · ')||'Artigo '+(i+1)+' · por identificar')+'</strong> · '+badge(statusOf(item))+
         (item.id===row.id?' · Artigo atual':' <button type="button" class="secondary" data-group-open="'+esc(item.id)+'">Ver / editar</button>')+
         '</p>').join('')+'</div>'+
       (row.parent_invitation_id&&!reviewOf(row)&&!row.order_id&&!row.project_request_id?'<button type="button" class="secondary" id="group-remove-item">Remover artigo deste convite</button>':'')+
       '<form class="reviews-create-form" id="reviews-group-form"><h4>Adicionar artigo ou encomenda</h4>'+
       '<label>Encomenda concluída da mesma cliente (opcional)<select name="reference"><option value="">Sem encomenda associada</option></select></label>'+
-      '<label hidden id="reviews-group-order-item">Artigo da encomenda<select name="orderItem"></select></label>'+
+      '<div hidden id="reviews-group-order-item"><p><strong>Artigos da encomenda</strong></p><div id="reviews-order-checkboxes"></div><p class="reviews-hint">Seleciona um ou vários artigos para partilharem a mesma avaliação.</p></div>'+
       productSelect()+
       '<label>Nome do artigo personalizado<input name="productName" maxlength="150" placeholder="Ex.: Lembranças de batizado"></label>'+
       (!reviewOf(row)&&!row.order_id&&!row.project_request_id?'<label class="reviews-hint"><input type="checkbox" name="useExistingItem" value="true" '+(!row.product_name?'checked':'')+'> Associar ao artigo atual em vez de criar outro</label>':'')+
@@ -59,20 +59,22 @@ export function setupReviews({supabase,config,openDrawer,closeDrawer,sessionLink
     const copy=byId('group-copy-link');if(copy)copy.onclick=async()=>{const url=sessionLinks.get(rootId);if(!url)return;try{await navigator.clipboard.writeText(url);copy.textContent='Copiado!'}catch{window.prompt('Copia o link:',url)}};
     document.querySelectorAll('#drawer-content [data-group-open]').forEach(btn=>btn.onclick=()=>showDetails(rows.find(x=>x.id===btn.dataset.groupOpen)));
     const remove=byId('group-remove-item');if(remove)remove.onclick=async()=>{if(!window.confirm('Remover este artigo adicional? O link original mantém-se.'))return;remove.disabled=true;try{await api('remove_group_item',{invitationId:row.id});await load();showDetails(rows.find(x=>x.id===rootId))}catch(e){if(form.isConnected)byId('reviews-group-error').textContent=e.message;remove.disabled=false}};
-    const reference=form.elements.reference,orderItem=form.elements.orderItem,custom=form.elements.productName,catalog=form.elements.productCode;
+    const reference=form.elements.reference,orderItem=byId('reviews-order-checkboxes'),custom=form.elements.productName,catalog=form.elements.productCode;
     let candidates=[];
     function setOrderItem(){
       const candidate=candidates[Number(reference.value)-1];
       orderItem.replaceChildren();
-      byId('reviews-group-order-item').hidden=!candidate?.items?.length;
-      if(candidate?.items?.length){
-        const placeholder=document.createElement('option');placeholder.value='';placeholder.textContent='Selecionar artigo';orderItem.append(placeholder);
-        candidate.items.forEach((item,index)=>{const opt=document.createElement('option');opt.value=String(index);opt.textContent=item.name||'Artigo';orderItem.append(opt)});
-        if(candidate.items.length===1){orderItem.value='0';selectOrderItem()}
-      }
+      byId('reviews-group-order-item').hidden=!candidate?.items?.length||candidate.kind!=='order';
+      if(candidate?.kind==='order'){
+        [...new Set(candidate.items.map(x=>x.name).filter(Boolean))].forEach(name=>{
+          const label=document.createElement('label');label.style.cssText='display:flex;align-items:center;gap:8px;margin:6px 0';
+          const input=document.createElement('input');input.type='checkbox';input.name='sharedName';input.value=name;input.style.width='auto';
+          if(candidate.items.length===1)input.checked=true;
+          label.append(input,document.createTextNode(name));orderItem.append(label);
+        });
+      }else if(candidate?.items?.length){custom.value=candidate.items[0].name||'';catalog.value='';}
     }
-    function selectOrderItem(){const candidate=candidates[Number(reference.value)-1];const item=orderItem.value===''?null:candidate?.items?.[Number(orderItem.value)];if(!item)return;custom.value=item.name||'';catalog.value=products.some(p=>p.code===item.code)?item.code:''}
-    reference.addEventListener('change',setOrderItem);orderItem.addEventListener('change',selectOrderItem);
+    reference.addEventListener('change',setOrderItem);
     try{
       const data=await api('group_candidates',{invitationId:row.id});
       if(!form.isConnected)return;
@@ -85,9 +87,12 @@ export function setupReviews({supabase,config,openDrawer,closeDrawer,sessionLink
       e.preventDefault();const button=form.querySelector('button[type=submit]');button.disabled=true;byId('reviews-group-error').textContent='';
       try{
         const data=new FormData(form),candidate=candidates[Number(data.get('reference'))-1];
-        if(!data.get('productCode')&&!String(data.get('productName')||'').trim())throw Error('Seleciona um artigo ou indica o seu nome.');
+        const selected=data.getAll('sharedName');
+        if(candidate?.kind==='order'&&!selected.length)throw Error('Seleciona pelo menos um artigo da encomenda.');
+        if(candidate?.kind!=='order'&&!data.get('productCode')&&!String(data.get('productName')||'').trim())throw Error('Seleciona um artigo ou indica o seu nome.');
         if(candidate&&!window.confirm('Confirmas que a encomenda '+candidate.reference+' pertence à mesma cliente?')){button.disabled=false;return}
-        await api('add_group_item',{invitationId:row.id,productCode:data.get('productCode'),productName:data.get('productName'),useExistingItem:data.get('useExistingItem')==='true',kind:candidate?.kind,referenceId:candidate?.id});
+        if(candidate?.kind==='order')await api('associate_shared',{invitationId:row.id,kind:candidate.kind,referenceId:candidate.id,productNames:selected});
+        else await api('add_group_item',{invitationId:row.id,productCode:data.get('productCode'),productName:data.get('productName'),useExistingItem:data.get('useExistingItem')==='true',kind:candidate?.kind,referenceId:candidate?.id});
         await load();showDetails(rows.find(x=>x.id===rootId));
       }catch(error){if(form.isConnected)byId('reviews-group-error').textContent=error.message;button.disabled=false}
     });
@@ -163,7 +168,19 @@ export function setupReviews({supabase,config,openDrawer,closeDrawer,sessionLink
       '<label>Nome do artigo personalizado<input name="productName" maxlength="150" value="'+esc(row.product_name||'')+'"></label>'+
       (v?'<label>Adicionar fotografia deste artigo (opcional, JPG ou PNG até 2 MB)<input type="file" name="reviewPhoto" accept="image/jpeg,image/png"></label><label class="reviews-hint"><input type="checkbox" name="publishPhoto" value="true"> Mostrar a nova fotografia publicamente no site</label>':'')+
       '<button type="submit">Guardar associação</button><p class="error" id="reviews-associate-error"></p></form></div>';
-    openDrawer(content+association+groupHtml(row));
+    const shared=Array.isArray(row.shared_products)?row.shared_products:[];
+    const sharedHtml=shared.length?'<div class="detail-section"><h3>Artigos com a mesma avaliação</h3><p class="reviews-hint">O artigo principal tem a fotografia na secção acima. Cada artigo adicional tem a sua fotografia independente.</p>'+shared.map((p,i)=>'<div class="detail-section"><strong>'+esc(p.product_name)+'</strong>'+(p.photo_path?'<img class="reviews-preview" alt="Fotografia deste artigo" src="'+esc(config.supabaseUrl+'/storage/v1/object/public/customer-review-photos/'+encodeURIComponent(p.photo_path))+'">':'')+(v?'<form class="reviews-create-form" data-shared-photo="'+i+'"><label>Fotografia de '+esc(p.product_name)+'<input type="file" name="photo" accept="image/jpeg,image/png" required></label><label class="reviews-hint"><input type="checkbox" name="publishPhoto" '+(p.publish_photo?'checked':'')+'> Autorizada para publicação no site</label><button type="submit">Guardar fotografia deste artigo</button><p class="error" role="alert"></p></form>':'<p class="reviews-hint">Podes adicionar a fotografia quando receberes a avaliação.</p>')+'</div>').join('')+'</div>':'';
+    openDrawer(content+association+sharedHtml+groupHtml(row));
+    document.querySelectorAll('[data-shared-photo]').forEach(form=>form.addEventListener('submit',async e=>{
+      e.preventDefault();const button=form.querySelector('button'),error=form.querySelector('.error');button.disabled=true;error.textContent='';
+      try{
+        const data=new FormData(form),file=data.get('photo'),p=shared[Number(form.dataset.sharedPhoto)];
+        if(!file||!['image/jpeg','image/png'].includes(file.type)||file.size>2097152)throw Error('Escolhe uma fotografia JPG ou PNG até 2 MB.');
+        const photoData=await new Promise((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(reader.result);reader.onerror=()=>reject(Error('Erro ao ler a fotografia.'));reader.readAsDataURL(file)});
+        await api('shared_photo',{invitationId:row.id,productName:p.product_name,photoData,publishPhoto:data.has('publishPhoto')});
+        await load();showDetails(rows.find(x=>x.id===row.id));
+      }catch(e){error.textContent=e.message;button.disabled=false}
+    }));
     bindGroup(row);
     byId('reviews-associate-form').addEventListener('submit',async event=>{
       event.preventDefault();
