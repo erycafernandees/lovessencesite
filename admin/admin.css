@@ -437,3 +437,8 @@
   .promotions-workspace td.promotion-actions::before {margin-right:auto}
   .promotions-workspace td.promotions-empty {display:block}
 }
+
+/* Alinhamento dos estados de encomenda e entrega nas duas listagens. */
+#table-head th.order-badge-column,
+#table-body td[data-label="Encomenda"],
+#table-body td[data-label="Entrega"]{text-align:center;vertical-align:middle}

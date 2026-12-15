@@ -1169,7 +1169,7 @@ function renderOrderRows(allRows) {
   const showSelection = showCleanup && (testFilter === 'test' || testFilter === 'real');
   document.getElementById('table-head').innerHTML = '<tr>' +
     (showSelection ? '<th>Seleção</th>' : '') +
-    '<th>Referência</th><th>Canal</th><th>Cliente</th><th>Encomenda</th><th>Pagamento</th><th>Bruto</th><th>Taxas</th><th>Líquido</th><th>Entrega</th><th>Avaliação</th><th>Data</th>' +
+    '<th>Referência</th><th>Canal</th><th>Cliente</th><th class="order-badge-column">Encomenda</th><th>Pagamento</th><th>Bruto</th><th>Taxas</th><th>Líquido</th><th class="order-badge-column">Entrega</th><th>Avaliação</th><th>Data</th>' +
     (showCleanup ? '<th>Ações</th>' : '') + '</tr>';
   const rows = filterRows(allRows);
   document.getElementById('results-count').textContent = `${rows.length} resultados (página atual)`;
@@ -1257,7 +1257,7 @@ async function loadProjects() {
     ['Recebido a 100%', money(totals.fullyPaid), legacyNote],
     ['Por receber', money(totals.outstanding), 'Montante ainda em falta']
   ].map(item => `<div class="summary-card"><span>${item[0]}</span><strong>${item[1]}</strong>${item[2] ? `<small class="summary-card-note">${esc(item[2])}</small>` : ''}</div>`).join('');
-  document.getElementById('table-head').innerHTML = '<tr><th>Referência</th><th>Canal</th><th>Cliente</th><th>Encomenda</th><th>Pagamento</th><th>Bruto</th><th>Taxas</th><th>Líquido</th><th>Entrega</th><th>Avaliação</th><th>Data</th></tr>';
+  document.getElementById('table-head').innerHTML = '<tr><th>Referência</th><th>Canal</th><th>Cliente</th><th class="order-badge-column">Encomenda</th><th>Pagamento</th><th>Bruto</th><th>Taxas</th><th>Líquido</th><th class="order-badge-column">Entrega</th><th>Avaliação</th><th>Data</th></tr>';
   renderProjectRows(rows);
 }
 
