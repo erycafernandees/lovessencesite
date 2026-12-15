@@ -100,9 +100,21 @@ function reviewState(row){
 const reviewStateLabels={request:'Avaliação por solicitar',generated:'Link gerado · por enviar',sent:'Convite enviado',received:'Avaliação recebida',unknown:'Avaliação por confirmar'};
 function reviewStatusHtml(row){
   const state=reviewState(row);
-  if(!state)return '';
-  const color=state==='received'?'#23764b':state==='generated'||state==='sent'?'#925b12':'inherit';
-  return '<small class="project-row-subtitle" style="color:'+color+'">'+reviewStateLabels[state]+'</small>';
+  if(!state)return '—';
+  const color=state==='request'?'#e8b52d':state==='unknown'?'#9c949a':'#30965b';
+  const label=reviewStateLabels[state];
+  return '<span role="img" aria-label="'+esc(label)+'" title="'+esc(label)+'" style="display:inline-block;width:11px;height:11px;border-radius:50%;background:'+color+';vertical-align:middle"></span>';
+}
+function projectListPaymentAmounts(row){
+  if(row.manual_personalized)return paymentAmounts(row);
+  const linked=[...(row.orders||[])].sort((a,b)=>Date.parse(b.created_at||0)-Date.parse(a.created_at||0));
+  const order=linked.find(o=>['paid','partially_refunded','refunded'].includes(o.payment_status));
+  if(order){
+    if(['partially_refunded','refunded'].includes(order.payment_status))return {feeAmount:null,netAmount:null};
+    return paymentAmounts(order);
+  }
+  // An unlinked project has a recorded receipt but no payment fee/net metadata.
+  return {feeAmount:null,netAmount:null};
 }
 function reviewPanelHtml(row){
   return completedForReview(row)?'<div class="detail-section" id="linked-review-panel"><h3>Avaliação da encomenda</h3><p>A carregar estado…</p></div>':'';
@@ -1096,10 +1108,10 @@ document.getElementById('checkout-errors-body').addEventListener('click', async 
 
 async function loadView() {
   const body = document.getElementById('table-body');
-  body.innerHTML = '<tr><td colspan="10">A carregar…</td></tr>';
+  body.innerHTML = '<tr><td colspan="11">A carregar…</td></tr>';
   try {
     if (currentView === 'orders') await loadOrders(); else await loadProjects();
-  } catch (error) { body.innerHTML = `<tr><td colspan="10" class="error">${esc(error.message)}</td></tr>`; }
+  } catch (error) { body.innerHTML = `<tr><td colspan="11" class="error">${esc(error.message)}</td></tr>`; }
 }
 
 async function loadOrders() {
@@ -1144,7 +1156,7 @@ function renderOrderRows(allRows) {
   const showSelection = showCleanup && (testFilter === 'test' || testFilter === 'real');
   document.getElementById('table-head').innerHTML = '<tr>' +
     (showSelection ? '<th>Seleção</th>' : '') +
-    '<th>Referência</th><th>Canal</th><th>Cliente</th><th>Encomenda</th><th>Pagamento</th><th>Bruto</th><th>Taxas</th><th>Líquido</th><th>Entrega</th><th>Data</th>' +
+    '<th>Referência</th><th>Canal</th><th>Cliente</th><th>Encomenda</th><th>Pagamento</th><th>Bruto</th><th>Taxas</th><th>Líquido</th><th>Entrega</th><th>Avaliação</th><th>Data</th>' +
     (showCleanup ? '<th>Ações</th>' : '') + '</tr>';
   const rows = filterRows(allRows);
   document.getElementById('results-count').textContent = `${rows.length} resultados (página atual)`;
@@ -1155,7 +1167,7 @@ function renderOrderRows(allRows) {
       : testFilter === 'real'
         ? `<td class="test-selection-cell">${isDeletableDraft(row) ? `<input type="checkbox" data-select-draft="${esc(row.id)}" aria-label="Selecionar rascunho ${esc(row.order_number)}" ${selectedDraftOrders.has(row.id) ? 'checked' : ''}>` : ''}</td>`
         : '';
-    return `<tr data-order="${row.id}">${selector}<td><strong>${esc(row.order_number)}</strong>${isNewOrder(row) ? ' <span class="new-tag">Nova</span>' : ''}<br>${esc(payment.provider_payment_id || '—')}</td><td>${esc(({website:'Site',whatsapp:'WhatsApp',instagram:'Instagram',other:'Outro'})[row.sales_channel] || 'Site')}${row.is_test ? ' · Teste' : ''}</td><td>${esc(row.customer_name || '—')}<br>${esc(row.customer_email || '')}</td><td>${badge(row.order_status)}${reviewStatusHtml(row)}</td><td>${orderPaymentBadge(row)}</td><td>${money(grossAmount, row.currency)}</td><td>${feeAmount == null ? '—' : money(feeAmount,row.currency)}</td><td>${netAmount == null ? '—' : money(netAmount,row.currency)}</td><td>${deliverySummary(row)}</td><td>${date(row.created_at)}</td>${showCleanup ? `<td>${!['paid','processing','partially_refunded','refunded'].includes(row.payment_status) && !row.paid_at && !Number(row.manual_received_amount || 0) ? `<button type="button" class="delete-order-button" data-delete-order="${esc(row.id)}" data-order-number="${esc(row.order_number)}" aria-label="Eliminar encomenda ${esc(row.order_number)}">Eliminar</button>` : '—'}</td>` : ''}</tr>`;
+    return `<tr data-order="${row.id}">${selector}<td><strong>${esc(row.order_number)}</strong>${isNewOrder(row) ? ' <span class="new-tag">Nova</span>' : ''}<br>${esc(payment.provider_payment_id || '—')}</td><td>${esc(({website:'Site',whatsapp:'WhatsApp',instagram:'Instagram',other:'Outro'})[row.sales_channel] || 'Site')}${row.is_test ? ' · Teste' : ''}</td><td>${esc(row.customer_name || '—')}<br>${esc(row.customer_email || '')}</td><td>${badge(row.order_status)}</td><td>${orderPaymentBadge(row)}</td><td>${money(grossAmount, row.currency)}</td><td>${feeAmount == null ? '—' : money(feeAmount,row.currency)}</td><td>${netAmount == null ? '—' : money(netAmount,row.currency)}</td><td>${deliverySummary(row)}</td><td>${reviewStatusHtml(row)}</td><td>${date(row.created_at)}</td>${showCleanup ? `<td>${!['paid','processing','partially_refunded','refunded'].includes(row.payment_status) && !row.paid_at && !Number(row.manual_received_amount || 0) ? `<button type="button" class="delete-order-button" data-delete-order="${esc(row.id)}" data-order-number="${esc(row.order_number)}" aria-label="Eliminar encomenda ${esc(row.order_number)}">Eliminar</button>` : '—'}</td>` : ''}</tr>`;
   }).join('');
   labelMobileTableCells();
   document.querySelectorAll('[data-order]').forEach(row => row.addEventListener('click', () => openOrder(row.dataset.order)));
@@ -1232,7 +1244,7 @@ async function loadProjects() {
     ['Recebido a 100%', money(totals.fullyPaid), legacyNote],
     ['Por receber', money(totals.outstanding), 'Montante ainda em falta']
   ].map(item => `<div class="summary-card"><span>${item[0]}</span><strong>${item[1]}</strong>${item[2] ? `<small class="summary-card-note">${esc(item[2])}</small>` : ''}</div>`).join('');
-  document.getElementById('table-head').innerHTML = '<tr><th>Referência</th><th>Cliente</th><th>Encomenda</th><th>Pagamento</th><th>Bruto</th><th>Recebido</th><th>Por receber</th><th>Entrega</th><th>Evento</th><th>Data</th></tr>';
+  document.getElementById('table-head').innerHTML = '<tr><th>Referência</th><th>Canal</th><th>Cliente</th><th>Encomenda</th><th>Pagamento</th><th>Bruto</th><th>Taxas</th><th>Líquido</th><th>Entrega</th><th>Avaliação</th><th>Data</th></tr>';
   renderProjectRows(rows);
 }
 
@@ -1243,16 +1255,19 @@ function renderProjectRows(allRows) {
     const quote = row.manual_personalized ? {total_amount:row.total_amount,currency:row.currency} : lastProjectQuote(row);
     const gross = quote ? Number(quote.total_amount || 0) : 0;
     const received = Math.min(gross, Math.max(0, row.manual_personalized ? Number(row.manual_received_amount||0) : projectReceivedAmount(row)));
+    const {feeAmount,netAmount}=projectListPaymentAmounts(row);
+    const channel=({website:'Site',whatsapp:'WhatsApp',instagram:'Instagram',other:'Outro'})[row.sales_channel] || '—';
     return `<tr ${row.manual_personalized ? 'data-manual-order' : 'data-project'}="${row.id}">
       <td><strong>${esc(row.project_number)}</strong>${(row.manual_personalized ? isNewOrder(row) : isNewProject(row)) ? ' <span class="new-tag">Novo</span>' : ''}<small class="project-row-subtitle">${esc(row.project_type)}</small></td>
+      <td>${esc(channel)}</td>
       <td>${esc(row.customer_name)}<br>${esc(row.customer_email||'')}</td>
-      <td>${row.manual_personalized && row.order_status==='draft' ? '<span class="status-badge">Em orçamento</span>' : badge(row.fulfillment_status)}${reviewStatusHtml(row)}</td>
+      <td>${row.manual_personalized && row.order_status==='draft' ? '<span class="status-badge">Em orçamento</span>' : badge(row.fulfillment_status)}</td>
       <td>${row.manual_personalized ? orderPaymentBadge(row) : projectPaymentBadge(row)}${row.payment_needs_confirmation && received > 0 ? '<small class="project-row-subtitle">Valor anterior por confirmar</small>' : ''}</td>
-      <td>${quote ? money(gross) : '—'}</td>
-      <td>${quote ? money(received) : '—'}</td>
-      <td>${quote ? money(Math.max(0,gross-received)) : '—'}</td>
+      <td>${quote ? money(gross,quote.currency) : '—'}</td>
+      <td>${feeAmount == null ? '—' : money(feeAmount,quote?.currency||row.currency)}</td>
+      <td>${netAmount == null ? '—' : money(netAmount,quote?.currency||row.currency)}</td>
       <td>${deliverySummary(row)}</td>
-      <td>${esc(row.event_date || '—')}</td>
+      <td>${reviewStatusHtml(row)}</td>
       <td>${date(row.created_at)}</td>
     </tr>`;
   }).join('');
