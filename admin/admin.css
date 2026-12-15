@@ -443,17 +443,17 @@
 #table-body td[data-label="Encomenda"],
 #table-body td[data-label="Entrega"]{text-align:center;vertical-align:middle}
 
-/* Privacidade visual: apenas Diretas e Personalizadas. */
-#admin-orders-workspace .order-values-toggle{display:inline-flex;align-items:center;justify-content:center;flex:0 0 auto;padding:.65rem;min-width:42px;min-height:42px}
-#admin-orders-workspace .order-private-money{display:inline-grid;white-space:nowrap;vertical-align:baseline}
-#admin-orders-workspace .order-private-money>span{grid-area:1/1}
-#admin-orders-workspace .order-money-mask{display:none}
-#admin-orders-workspace.order-values-hidden .order-money-actual{visibility:hidden}
-#admin-orders-workspace.order-values-hidden .order-money-mask{display:inline;white-space:nowrap}
+/* Privacidade visual: apenas os cartões de resumo de Diretas e Personalizadas. */
+#admin-orders-workspace .order-summary-privacy{margin:1rem 0 1.5rem}
+#admin-orders-workspace .order-summary-privacy-controls{display:flex;justify-content:flex-end;margin-bottom:.5rem}
+#admin-orders-workspace .order-summary-privacy #summary-grid{margin:0}
+#admin-orders-workspace .order-values-toggle{display:inline-flex;align-items:center;justify-content:center;flex:0 0 auto;padding:.45rem;min-width:36px;min-height:36px}
+#admin-orders-workspace #summary-grid .order-private-money{display:inline-grid;white-space:nowrap;vertical-align:baseline;font:inherit;color:inherit}
+#admin-orders-workspace #summary-grid .order-private-money>span{grid-area:1/1;display:inline;font:inherit;color:inherit}
+#admin-orders-workspace #summary-grid .order-private-money>.order-money-mask{display:none}
+#admin-orders-workspace.order-values-hidden #summary-grid .order-money-actual{visibility:hidden}
+#admin-orders-workspace.order-values-hidden #summary-grid .order-private-money>.order-money-mask{display:inline}
 #admin-orders-workspace .order-eye-closed{display:none}
 #admin-orders-workspace.order-values-hidden .order-eye-closed{display:block}
 #admin-orders-workspace.order-values-hidden .order-eye-open{display:none}
-#admin-orders-workspace #summary-grid .order-private-money>span{display:inline}
-#admin-orders-workspace #summary-grid .order-private-money>.order-money-mask{display:none}
-#admin-orders-workspace.order-values-hidden #summary-grid .order-private-money>.order-money-mask{display:inline}
-#admin-orders-workspace #summary-grid .order-private-money,#admin-orders-workspace #summary-grid .order-private-money>span{font:inherit;color:inherit}
+
