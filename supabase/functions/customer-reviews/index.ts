@@ -8,7 +8,7 @@ Deno.serve(async (req:Request) => {
   const body=await readJson<Record<string,unknown>>(req);
   const action=String(body.action||"");
   const db=serviceClient();
-  if(action==="create" || action==="list" || action==="moderate" || action==="associate" || action==="catalog" || action==="mark_sent" || action==="send_email"){
+  if(action==="create" || action==="list" || action==="moderate" || action==="associate" || action==="catalog" || action==="mark_sent" || action==="send_email" || action==="group_candidates" || action==="add_group_item" || action==="remove_group_item"){
    const admin=await requireAdmin(req,["owner","manager","viewer"]);
    if(action==="catalog"){
     const {data,error}=await db.from("products").select("code,name,category,image_path").eq("active",true).order("name");
@@ -72,6 +72,80 @@ Deno.serve(async (req:Request) => {
     if(saveError)throw new ApiError(500,"email_sent_state_failed","O email foi aceite, mas o estado não foi guardado. Confirma antes de repetir.");
     return json(req,{ok:true});
    }
+
+   if(["group_candidates","add_group_item","remove_group_item"].includes(action)){
+    if(admin.role==="viewer")throw new ApiError(403,"forbidden","Sem autorização.");
+    const invitationId=cleanText(body.invitationId,80,true)!;
+    const {data:base,error:baseError}=await db.from("review_invitations").select("id,parent_invitation_id,customer_name,channel,expires_at,source_origin,order_id,project_request_id,sent_at").eq("id",invitationId).maybeSingle();
+    if(baseError)throw baseError;
+    ensure(base&&base.source_origin==="invite","Convite inválido.");
+    const rootId=base!.parent_invitation_id||base!.id;
+    const {data:group,error:groupError}=await db.from("review_invitations").select("id,parent_invitation_id,customer_name,channel,expires_at,order_id,project_request_id,sent_at,customer_reviews(id)").or("id.eq."+rootId+",parent_invitation_id.eq."+rootId);
+    if(groupError)throw groupError;
+    const root=group?.find(x=>x.id===rootId);
+    ensure(root,"Convite não encontrado.");
+    const normalize=(v:unknown)=>String(v||"").trim().toLocaleLowerCase("pt-PT").normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/\s+/g," ");
+    const identity=normalize(root!.customer_name);
+    let knownEmail="";
+    if(root!.order_id){
+      const {data,error}=await db.from("orders").select("customer_email").eq("id",root!.order_id).maybeSingle();if(error)throw error;knownEmail=normalize(data?.customer_email);
+    }
+    if(!knownEmail&&root!.project_request_id){
+      const {data,error}=await db.from("project_requests").select("customer_email").eq("id",root!.project_request_id).maybeSingle();if(error)throw error;knownEmail=normalize(data?.customer_email);
+    }
+    const matches=(r:{customer_name?:string|null,customer_email?:string|null})=>knownEmail&&r.customer_email?normalize(r.customer_email)===knownEmail:!!identity&&normalize(r.customer_name)===identity;
+    const groupIds=new Set((group||[]).map(x=>x.id));
+    if(action==="group_candidates"){
+      const [o,p,used]=await Promise.all([
+        db.from("orders").select("id,order_number,customer_name,customer_email,project_request_id,order_items(name,product_code)").eq("order_status","completed").or("is_test.is.null,is_test.eq.false").limit(1000),
+        db.from("project_requests").select("id,project_number,customer_name,customer_email,project_type").eq("fulfillment_status","completed").limit(1000),
+        db.from("review_invitations").select("id,order_id,project_request_id").or("order_id.not.is.null,project_request_id.not.is.null").limit(1000)
+      ]);
+      if(o.error||p.error||used.error)throw o.error||p.error||used.error;
+      const other=(used.data||[]).filter(x=>!groupIds.has(x.id));
+      return json(req,{data:[
+        ...(o.data||[]).filter(x=>matches(x)&&!other.some(y=>y.order_id===x.id||(x.project_request_id&&y.project_request_id===x.project_request_id))).map(x=>({kind:"order",id:x.id,reference:x.order_number,items:(x.order_items||[]).map(i=>({name:i.name,code:i.product_code})),linked:(group||[]).some(y=>y.order_id===x.id)})),
+        ...(p.data||[]).filter(x=>matches(x)&&!other.some(y=>y.project_request_id===x.id)).map(x=>({kind:"project",id:x.id,reference:x.project_number,items:[{name:x.project_type,code:null}],linked:(group||[]).some(y=>y.project_request_id===x.id)}))
+      ]});
+    }
+    if(action==="remove_group_item"){
+      const {data,error}=await db.rpc("remove_pending_review_group_item",{item_id:invitationId,root_id:rootId});
+      if(error)throw error;
+      ensure(data===true,"Só podes remover um artigo adicional sem encomenda associada e ainda sem avaliação.");
+      return json(req,{ok:true});
+    }
+    ensure((group||[]).length<20,"O convite pode ter até 20 artigos.");
+    const productCode=cleanText(body.productCode,100);
+    let product_name=cleanText(body.productName,150);
+    let product_image_url:string|null=null;
+    if(productCode){
+      const {data,error}=await db.from("products").select("name,image_path").eq("code",productCode).eq("active",true).maybeSingle();
+      if(error)throw error;ensure(data,"Escolhe um artigo válido.");product_name=data!.name;product_image_url=data!.image_path?SITE+"/"+String(data!.image_path).replace(/^\/+/, ""):null;
+    }
+    ensure(product_name,"Indica o nome do artigo.");
+    const kind=String(body.kind||"");
+    const ref=cleanText(body.referenceId,80);
+    let order_id:string|null=null,project_request_id:string|null=null;
+    if(ref){
+      ensure(kind==="order"||kind==="project","Tipo de encomenda inválido.");
+      if(kind==="order"){
+        const {data,error}=await db.from("orders").select("id,customer_name,customer_email,order_status,is_test,project_request_id").eq("id",ref).maybeSingle();
+        if(error)throw error;ensure(data&&data.order_status==="completed"&&!data.is_test&&matches(data),"A encomenda não corresponde à cliente ou não está concluída.");
+        order_id=data!.id;project_request_id=data!.project_request_id||null;
+      }else{
+        const {data,error}=await db.from("project_requests").select("id,customer_name,customer_email,fulfillment_status").eq("id",ref).maybeSingle();
+        if(error)throw error;ensure(data&&data.fulfillment_status==="completed"&&matches(data),"O projeto não corresponde à cliente ou não está concluído.");project_request_id=data!.id;
+      }
+      const checks=[];if(order_id)checks.push("order_id.eq."+order_id);if(project_request_id)checks.push("project_request_id.eq."+project_request_id);
+      const {data:existing,error}=await db.from("review_invitations").select("id,order_id,project_request_id").or(checks.join(","));
+      if(error)throw error;ensure(!(existing||[]).some(x=>!groupIds.has(x.id)),"Já existe um convite independente para esta encomenda. Não será alterado.");
+      if(order_id&&(existing||[]).some(x=>x.order_id===order_id))order_id=null;
+      if(project_request_id&&(existing||[]).some(x=>x.project_request_id===project_request_id))project_request_id=null;
+    }
+    const {data,error}=await db.from("review_invitations").insert({parent_invitation_id:rootId,customer_name:root!.customer_name,channel:root!.channel,expires_at:root!.expires_at,sent_at:root!.sent_at,product_name,product_image_url,order_id,project_request_id,token_hash:await sha256(randomToken())}).select("id").single();
+    if(error)throw error;
+    return json(req,{ok:true,id:data.id});
+   }
    if(action==="create"){
     if(admin.role==="viewer") throw new ApiError(403,"forbidden","Sem autorização.");
     const requestedOrder=cleanText(body.orderId,80);
@@ -128,7 +202,7 @@ Deno.serve(async (req:Request) => {
     return json(req,{id:data.id,url:SITE+"/avaliar/?convite="+encodeURIComponent(token)});
    }
    if(action==="list"){
-    const {data,error}=await db.from("review_invitations").select("id,customer_name,product_name,product_image_url,source_origin,channel,created_at,order_id,project_request_id,sent_at,customer_reviews(id,product_rating,experience_rating,comment,public_name,photo_path,publish_photo,publication_consent,status,created_at)").order("created_at",{ascending:false}).limit(250);
+    const {data,error}=await db.from("review_invitations").select("id,customer_name,product_name,product_image_url,source_origin,channel,created_at,order_id,project_request_id,sent_at,parent_invitation_id,customer_reviews(id,product_rating,experience_rating,experience_comment,comment,public_name,photo_path,publish_photo,publication_consent,status,created_at)").order("created_at",{ascending:false}).limit(250);
     if(error) throw error;
     return json(req,{data:data||[]});
    }
@@ -189,12 +263,37 @@ Deno.serve(async (req:Request) => {
    await enforceRateLimit(req,"customer_review_"+action,action==="submit"?6:40,60);
    const token=cleanText(body.token,200,true)!;
    const hash=await sha256(token);
-   const {data:invite,error}=await db.from("review_invitations").select("id,customer_name,product_name,product_image_url,expires_at").eq("token_hash",hash).maybeSingle();
+   const {data:invite,error}=await db.from("review_invitations").select("id,customer_name,product_name,product_image_url,expires_at,parent_invitation_id").eq("token_hash",hash).maybeSingle();
    if(error) throw error;
    if(!invite) throw new ApiError(404,"invalid_invite","Este convite não é válido.");
-   const {data:existing,error:lookupError}=await db.from("customer_reviews").select("id").eq("invitation_id",invite.id).maybeSingle();
+   ensure(!invite.parent_invitation_id,"Este convite não é válido.");
+   const {data:children,error:groupError}=await db.from("review_invitations").select("id,product_name,product_image_url,customer_reviews(id,experience_rating)").eq("parent_invitation_id",invite.id).order("created_at");
+   if(groupError)throw groupError;
+   const {data:existing,error:lookupError}=await db.from("customer_reviews").select("id,experience_rating").eq("invitation_id",invite.id).maybeSingle();
    if(lookupError) throw lookupError;
-   if(action==="view") return json(req,{customerName:invite.customer_name,productName:invite.product_name,productImageUrl:invite.product_image_url,submitted:!!existing,expired:new Date(invite.expires_at).getTime()<Date.now()});
+   const items=[{id:invite.id,product_name:invite.product_name,product_image_url:invite.product_image_url,answered:!!existing},...(children||[]).map(x=>({id:x.id,product_name:x.product_name,product_image_url:x.product_image_url,answered:Array.isArray(x.customer_reviews)?x.customer_reviews.length>0:!!x.customer_reviews}))];
+   const pending=items.filter(x=>!x.answered);
+   if(action==="view") return json(req,{customerName:invite.customer_name,productName:invite.product_name,productImageUrl:invite.product_image_url,submitted:!pending.length,expired:new Date(invite.expires_at).getTime()<Date.now(),experienceAlreadyRated:!!existing,items:(children||[]).length?pending.map(x=>({id:x.id,name:x.product_name,imageUrl:x.product_image_url})):undefined});
+   if((children||[]).length){
+     ensure(new Date(invite.expires_at).getTime()>=Date.now(),"Este convite expirou.");
+     const answers=body.items as {id:string,rating:number,comment:string}[];
+     ensure(Array.isArray(answers)&&answers.length===pending.length&&pending.length>0,"Atualiza a página e avalia todos os artigos em falta.");
+     const ids=new Set(answers.map(x=>x.id));
+     ensure(ids.size===pending.length&&pending.every(x=>ids.has(x.id)),"Os artigos do convite foram alterados. Atualiza a página.");
+     const experience_rating=existing?.experience_rating||Number(body.experienceRating);
+     ensure(Number.isInteger(experience_rating)&&experience_rating>=1&&experience_rating<=5,"Indica a classificação da experiência.");
+     const public_name=cleanText(body.publicName,65,true)!;
+     ensure(body.publicationConsent===true,"Confirma a autorização para publicar a avaliação.");
+     const general=existing?null:cleanText(body.comment,1500)||null;
+     const records=answers.map(a=>{
+       const product_rating=Number(a.rating);ensure(Number.isInteger(product_rating)&&product_rating>=1&&product_rating<=5,"Classifica todos os artigos.");
+       const comment=cleanText(a.comment,1500)||"";
+       return {invitation_id:a.id,product_rating,experience_rating,public_name,comment,experience_comment:a.id===invite.id?general:null,publication_consent:true,status:"pending"};
+     });
+     const {error}=await db.from("customer_reviews").insert(records);
+     if(error){if(error.code==="23505")throw new ApiError(409,"already_sent","A avaliação já foi enviada. Atualiza a página.");throw error;}
+     return json(req,{ok:true});
+   }
    if(existing) throw new ApiError(409,"already_sent","Esta avaliação já foi enviada. Obrigada!");
    if(new Date(invite.expires_at).getTime()<Date.now()) throw new ApiError(410,"expired","Este convite expirou.");
    const product_rating=Number(body.productRating),experience_rating=Number(body.experienceRating);
