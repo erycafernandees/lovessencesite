@@ -8,16 +8,61 @@ Deno.serve(async (req:Request) => {
   const body=await readJson<Record<string,unknown>>(req);
   const action=String(body.action||"");
   const db=serviceClient();
-  if(action==="create" || action==="list" || action==="moderate" || action==="associate" || action==="catalog"){
+  if(action==="create" || action==="list" || action==="moderate" || action==="associate" || action==="catalog" || action==="mark_sent"){
    const admin=await requireAdmin(req,["owner","manager","viewer"]);
    if(action==="catalog"){
     const {data,error}=await db.from("products").select("code,name,category,image_path").eq("active",true).order("name");
     if(error) throw error;
     return json(req,{data:(data||[]).map(p=>({code:p.code,name:p.name,category:p.category}))});
    }
+   if(action==="mark_sent"){
+    if(admin.role==="viewer") throw new ApiError(403,"forbidden","Sem autorização.");
+    const invitationId=cleanText(body.invitationId,80,true)!;
+    const {data,error}=await db.from("review_invitations").update({sent_at:new Date().toISOString()}).eq("id",invitationId).is("sent_at",null).select("id").maybeSingle();
+    if(error) throw error;
+    if(!data){
+      const {data:existing,error:lookupError}=await db.from("review_invitations").select("id,sent_at").eq("id",invitationId).maybeSingle();
+      if(lookupError) throw lookupError;
+      if(!existing) throw new ApiError(404,"missing","Convite não encontrado.");
+    }
+    return json(req,{ok:true});
+   }
    if(action==="create"){
     if(admin.role==="viewer") throw new ApiError(403,"forbidden","Sem autorização.");
-    const customer_name=cleanText(body.customerName,100,true)!;
+    const requestedOrder=cleanText(body.orderId,80);
+    const requestedProject=cleanText(body.projectRequestId,80);
+    ensure(!(requestedOrder&&requestedProject),"Seleciona apenas uma encomenda.");
+    let order_id:string|null=requestedOrder||null;
+    let project_request_id:string|null=requestedProject||null;
+    let knownName:string|null=null;
+    let knownChannel:string|null=null;
+    let relatedOrders:string[]=[];
+    if(order_id){
+      const {data:order,error}=await db.from("orders").select("id,order_status,is_test,customer_name,sales_channel,project_request_id").eq("id",order_id).maybeSingle();
+      if(error) throw error;
+      ensure(order && order.order_status==="completed" && !order.is_test,"A encomenda tem de estar concluída e não pode ser um teste.");
+      knownName=order!.customer_name; knownChannel=order!.sales_channel;
+      project_request_id=order!.project_request_id||null;
+    }
+    if(project_request_id){
+      const {data:project,error}=await db.from("project_requests").select("id,customer_name,fulfillment_status").eq("id",project_request_id).maybeSingle();
+      if(error) throw error;
+      ensure(project && (requestedOrder || project.fulfillment_status==="completed"),"O projeto tem de estar concluído.");
+      knownName=knownName||project!.customer_name;
+      const {data:linked,error:linkedError}=await db.from("orders").select("id").eq("project_request_id",project_request_id);
+      if(linkedError) throw linkedError;
+      relatedOrders=(linked||[]).map(o=>o.id);
+    }
+    if(order_id || project_request_id){
+      const checks=[];
+      if(order_id) checks.push("order_id.eq."+order_id);
+      if(project_request_id) checks.push("project_request_id.eq."+project_request_id);
+      if(relatedOrders.length) checks.push("order_id.in.("+relatedOrders.join(",")+")");
+      const {data:existing,error}=await db.from("review_invitations").select("id").or(checks.join(",")).limit(1);
+      if(error) throw error;
+      ensure(!existing?.length,"Já existe um convite associado a esta encomenda.");
+    }
+    const customer_name=cleanText(knownName||body.customerName,100,true)!;
     let product_name:string|null=null;
     let product_image_url:string|null=null;
     const productCode=cleanText(body.productCode,100);
@@ -28,17 +73,17 @@ Deno.serve(async (req:Request) => {
       product_name=product.name;
       product_image_url=product.image_path ? SITE+"/"+String(product.image_path).replace(/^\/+/, "") : null;
     }
-    const channel=String(body.channel||"instagram");
+    const channel=String(body.channel||knownChannel||"instagram");
     ensure(["instagram","whatsapp","website","other"].includes(channel),"Canal inválido.");
     const token=randomToken();
     const token_hash=await sha256(token);
-    const row={customer_name,product_name,channel,product_image_url,token_hash};
+    const row={customer_name,product_name,channel,product_image_url,token_hash,order_id,project_request_id};
     const {data,error}=await db.from("review_invitations").insert(row).select("id").single();
     if(error) throw error;
     return json(req,{id:data.id,url:SITE+"/avaliar/?convite="+encodeURIComponent(token)});
    }
    if(action==="list"){
-    const {data,error}=await db.from("review_invitations").select("id,customer_name,product_name,product_image_url,source_origin,channel,created_at,customer_reviews(id,product_rating,experience_rating,comment,public_name,photo_path,publish_photo,publication_consent,status,created_at)").order("created_at",{ascending:false}).limit(250);
+    const {data,error}=await db.from("review_invitations").select("id,customer_name,product_name,product_image_url,source_origin,channel,created_at,order_id,project_request_id,sent_at,customer_reviews(id,product_rating,experience_rating,comment,public_name,photo_path,publish_photo,publication_consent,status,created_at)").order("created_at",{ascending:false}).limit(250);
     if(error) throw error;
     return json(req,{data:data||[]});
    }
