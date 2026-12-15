@@ -98,15 +98,19 @@ function reviewStatusHtml(row){
 function reviewPanelHtml(row){
   return completedForReview(row)?'<div class="detail-section" id="linked-review-panel"><h3>Avaliação da encomenda</h3><p>A carregar estado…</p></div>':'';
 }
-function reviewMessage(name,url){
+function reviewMessage(name,url,template='recent'){
   const first=String(name||'').trim().split(/\s+/)[0];
-  return (first?'Olá, '+first+'!':'Olá!')+' 🤍 Espero que tenha gostado da sua encomenda tanto quanto eu gostei de a preparar! Se puder partilhar um bocadinho da sua experiência com a Love Essences, ficarei muito feliz. 🥰\n\n'+url+'\n\nMuito obrigada pelo carinho e pela confiança!';
+  const greeting=(first?'Olá, '+first+'!':'Olá!')+' 🥰';
+  const body=template==='older'?"Já passou algum tempinho desde a sua encomenda, mas adoraria saber se gostou e como foi a sua experiência com a Love Essences. 🤍\n\nSe tiver um minutinho, pode deixar a sua avaliação aqui:":"Espero que esteja tudo bem consigo e que tenha gostado da sua encomenda tanto quanto eu gostei de a preparar!\n\nGostava muito de saber como foi a sua experiência com a Love Essences. Se tiver um minutinho para partilhar a sua opinião, ficaria de coração cheio! 🤍";
+  const closing=template==='older'?'Muito obrigada, mais uma vez, pela confiança no meu trabalho! ✨':'Muito obrigada, mais uma vez, pelo carinho e pela confiança no meu trabalho. ✨';
+  return [greeting,body,url,closing].join('\n\n');
 }
 async function bindLinkedReview(row,kind){
   const panel=document.getElementById('linked-review-panel');
   if(!panel)return;
   await refreshLinkedReviews();
   if(!panel.isConnected)return;
+  let selectedTemplate='recent';
   const render=()=>{
     if(!panel.isConnected)return;
     const invite=associatedReview(row), state=reviewState(row);
@@ -138,10 +142,17 @@ async function bindLinkedReview(row,kind){
       const link=document.createElement('p');link.className='reviews-link';link.textContent=url;link.style.overflowWrap='anywhere';panel.append(link);
       const copy=async(value,b)=>{try{await navigator.clipboard.writeText(value);b.textContent='Copiado!';}catch{window.prompt('Copia o texto:',value);}};
       add('Copiar link',b=>copy(url,b));
-      add('Copiar mensagem',b=>copy(reviewMessage(invite.customer_name,url),b));
+      const templateLabel=document.createElement('label');templateLabel.textContent='Mensagem de avaliação';templateLabel.style.display='block';templateLabel.style.marginTop='.75rem';
+      const templateSelect=document.createElement('select');templateSelect.setAttribute('aria-label','Mensagem de avaliação');
+      for(const [v,l] of [['recent','Encomenda recente'],['older','Encomenda antiga']]){const opt=document.createElement('option');opt.value=v;opt.textContent=l;templateSelect.append(opt);}
+      templateSelect.value=selectedTemplate;templateLabel.append(templateSelect);panel.append(templateLabel);
+      const preview=document.createElement('textarea');preview.readOnly=true;preview.rows=10;preview.style.width='100%';preview.setAttribute('aria-label','Pré-visualização da mensagem de avaliação');panel.append(preview);
+      const message=()=>reviewMessage(invite.customer_name||row.customer_name,url,selectedTemplate);
+      add('Copiar mensagem',b=>copy(message(),b));
       const wa=document.createElement('a');wa.className='secondary';wa.target='_blank';wa.rel='noopener noreferrer';
       let phone=String(row.customer_phone||'').replace(/\D/g,'');if(phone.length===9)phone='351'+phone;else if(phone.startsWith('00'))phone=phone.slice(2);
-      wa.href='https://wa.me/'+(phone.length>=10&&phone.length<=15?phone:'')+'?text='+encodeURIComponent(reviewMessage(invite.customer_name,url));
+      const updateMessage=()=>{preview.value=message();wa.href='https://wa.me/'+(phone.length>=10&&phone.length<=15?phone:'')+'?text='+encodeURIComponent(message());};
+      templateSelect.addEventListener('change',()=>{selectedTemplate=templateSelect.value;updateMessage();});updateMessage();
       wa.textContent='Abrir WhatsApp';wa.style.display='inline-block';wa.style.margin='.4rem';panel.append(wa);
     }else{
       const note=document.createElement('p');note.textContent='O link foi apresentado no momento da criação e não fica guardado em texto simples. Consulta a mensagem original, se já o copiaste.';panel.append(note);
