@@ -1,4 +1,4 @@
-import { ApiError, cleanText, enforceRateLimit, handleError, hasValidMagic, json, randomToken, readJson, requireAdmin, serviceClient, sha256 } from "../_shared/core.ts";
+import { ApiError, cleanText, enforceRateLimit, handleError, hasValidMagic, json, randomToken, readJson, requireAdmin, serviceClient, sha256, validEmail } from "../_shared/core.ts";
 const SITE = "https://love-essences.pt";
 const ensure = (ok:unknown,message:string) => { if(!ok) throw new ApiError(422,"invalid_request",message); };
 Deno.serve(async (req:Request) => {
@@ -8,7 +8,7 @@ Deno.serve(async (req:Request) => {
   const body=await readJson<Record<string,unknown>>(req);
   const action=String(body.action||"");
   const db=serviceClient();
-  if(action==="create" || action==="list" || action==="moderate" || action==="associate" || action==="catalog" || action==="mark_sent"){
+  if(action==="create" || action==="list" || action==="moderate" || action==="associate" || action==="catalog" || action==="mark_sent" || action==="send_email"){
    const admin=await requireAdmin(req,["owner","manager","viewer"]);
    if(action==="catalog"){
     const {data,error}=await db.from("products").select("code,name,category,image_path").eq("active",true).order("name");
@@ -25,6 +25,51 @@ Deno.serve(async (req:Request) => {
       if(lookupError) throw lookupError;
       if(!existing) throw new ApiError(404,"missing","Convite não encontrado.");
     }
+    return json(req,{ok:true});
+   }
+   if(action==="send_email"){
+    if(admin.role==="viewer") throw new ApiError(403,"forbidden","Sem autorização.");
+    const invitationId=cleanText(body.invitationId,80,true)!;
+    const token=cleanText(body.token,200,true)!;
+    const template=String(body.template||"");
+    ensure(template==="recent"||template==="older","Escolhe uma mensagem válida.");
+    const {data:invite,error}=await db.from("review_invitations").select("id,customer_name,token_hash,expires_at,order_id,project_request_id,sent_at,customer_reviews(id)").eq("id",invitationId).maybeSingle();
+    if(error) throw error;
+    if(!invite || invite.token_hash!==await sha256(token))throw new ApiError(404,"missing","Convite inválido.");
+    ensure(!invite.expires_at||Date.parse(invite.expires_at)>Date.now(),"O convite expirou.");
+    ensure(!invite.sent_at && !(Array.isArray(invite.customer_reviews)?invite.customer_reviews.length:invite.customer_reviews),"O convite já foi enviado ou respondido.");
+    let recipient:string|null=null;
+    if(invite.order_id){
+      const {data:order,error:orderError}=await db.from("orders").select("customer_email,order_status,is_test").eq("id",invite.order_id).maybeSingle();
+      if(orderError)throw orderError;
+      ensure(order&&order.order_status==="completed"&&!order.is_test,"A encomenda tem de estar concluída.");
+      recipient=order!.customer_email;
+    }
+    if(!recipient&&invite.project_request_id){
+      const {data:project,error:projectError}=await db.from("project_requests").select("customer_email,fulfillment_status").eq("id",invite.project_request_id).maybeSingle();
+      if(projectError)throw projectError;
+      ensure(project&&(invite.order_id||project.fulfillment_status==="completed"),"O projeto tem de estar concluído.");
+      recipient=project!.customer_email;
+    }
+    ensure(recipient,"Esta encomenda não tem email associado.");
+    const to=validEmail(recipient);
+    ensure(to===validEmail(body.recipient),"O email da encomenda mudou. Atualiza a ficha antes de enviar.");
+    const first=String(invite.customer_name||"").trim().split(/\s+/)[0];
+    const greeting=(first?"Olá, "+first+"!":"Olá!")+" 🥰";
+    const messageBody=template==="older"?"Já passou algum tempinho desde a sua encomenda, mas adoraria saber se gostou e como foi a sua experiência com a Love Essences. 🤍\n\nSe tiver um minutinho, pode deixar a sua avaliação aqui:":"Espero que esteja tudo bem consigo e que tenha gostado da sua encomenda tanto quanto eu gostei de a preparar!\n\nGostava muito de saber como foi a sua experiência com a Love Essences. Se tiver um minutinho para partilhar a sua opinião, ficaria de coração cheio! 🤍";
+    const closing=template==="older"?"Muito obrigada, mais uma vez, pela confiança no meu trabalho! ✨":"Muito obrigada, mais uma vez, pelo carinho e pela confiança no meu trabalho. ✨";
+    const url=SITE+"/avaliar/?convite="+encodeURIComponent(token);
+    const message=[greeting,messageBody,url,closing].join("\n\n");
+    const apiKey=Deno.env.get("RESEND_API_KEY");
+    const from=Deno.env.get("EMAIL_FROM");
+    if(!apiKey||!from)throw new ApiError(503,"email_unavailable","O serviço de email não está configurado.");
+    const response=await fetch("https://api.resend.com/emails",{
+      method:"POST",headers:{Authorization:"Bearer "+apiKey,"Content-Type":"application/json","Idempotency-Key":"review-invite/"+invite.id},
+      body:JSON.stringify({from,to:[to],reply_to:Deno.env.get("EMAIL_REPLY_TO")||"love-essences@outlook.com",subject:"Como foi a sua experiência com a Love Essences? 🤍",text:message})
+    });
+    if(!response.ok)throw new ApiError(502,"email_failed","Não foi possível confirmar o envio do email. Não foi marcado como enviado.");
+    const {error:saveError}=await db.from("review_invitations").update({sent_at:new Date().toISOString()}).eq("id",invite.id).is("sent_at",null);
+    if(saveError)throw new ApiError(500,"email_sent_state_failed","O email foi aceite, mas o estado não foi guardado. Confirma antes de repetir.");
     return json(req,{ok:true});
    }
    if(action==="create"){
