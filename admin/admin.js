@@ -5,7 +5,7 @@ import { setupCrmWorkspace } from './crm-workspace.js?v=20261205-stripe-notifica
 
 import { prepareGalleryPhoto } from './gallery-photo.js';
 import { setupPromotions } from './promotions-workspace.js?v=20261130-codes1';
-import { setupReviews } from './reviews-workspace.js?v=20261123-photos-legacy';
+import { setupReviews } from './reviews-workspace.js?v=20261215-group-invites1';
 import { setupInvoicing, setupInvoiceTest } from './invoicing.js?v=20261128-download';
 
 const config = window.LOVE_COMMERCE_CONFIG || {};
@@ -76,7 +76,16 @@ function associatedReview(row){
   const isProject=!!row.project_number&&!row.manual_personalized&&!row.order_number;
   const projectId=isProject?row.id:row.project_request_id;
   const orderIds=isProject?(row.orders||[]).map(o=>o.id).filter(Boolean):[row.id];
-  return linkedReviewRows.find(r=>(r.order_id&&orderIds.includes(r.order_id))||(projectId&&r.project_request_id===projectId));
+  const match=linkedReviewRows.find(r=>(r.order_id&&orderIds.includes(r.order_id))||(projectId&&r.project_request_id===projectId));
+  return match?.parent_invitation_id?linkedReviewRows.find(r=>r.id===match.parent_invitation_id)||match:match;
+}
+function linkedReviewGroup(invite){
+  if(!invite)return [];
+  const rootId=invite.parent_invitation_id||invite.id;
+  return linkedReviewRows.filter(r=>r.id===rootId||r.parent_invitation_id===rootId);
+}
+function hasReviewResponse(invite){
+  return Array.isArray(invite?.customer_reviews)?invite.customer_reviews.length>0:!!invite?.customer_reviews;
 }
 function completedForReview(row){
   return !row.is_test&&(row.order_status||row.fulfillment_status)==='completed';
@@ -85,8 +94,8 @@ function reviewState(row){
   if(!completedForReview(row))return '';
   const invite=associatedReview(row);
   if(!invite)return linkedReviewsAvailable?'request':'unknown';
-  const review=Array.isArray(invite.customer_reviews)?invite.customer_reviews[0]:invite.customer_reviews;
-  return review?'received':invite.sent_at?'sent':'generated';
+  const group=linkedReviewGroup(invite);
+  return group.length&&group.every(hasReviewResponse)?'received':invite.sent_at||group.some(hasReviewResponse)?'sent':'generated';
 }
 const reviewStateLabels={request:'Avaliação por solicitar',generated:'Link gerado · por enviar',sent:'Convite enviado',received:'Avaliação recebida',unknown:'Avaliação por confirmar'};
 function reviewStatusHtml(row){
@@ -119,9 +128,10 @@ async function bindLinkedReview(row,kind){
     const feedback=panel.querySelector('[data-review-error]');
     const add=(label,fn)=>{const b=document.createElement('button');b.type='button';b.className='secondary';b.textContent=label;b.style.marginRight='.4rem';b.style.marginTop='.4rem';b.onclick=async()=>{b.disabled=true;feedback.textContent='';try{await fn(b);}catch(e){if(feedback.isConnected)feedback.textContent=e.message||'Não foi possível concluir a operação.';}finally{if(b.isConnected)b.disabled=false;}};panel.append(b);return b;};
     if(state==='unknown'){add('Atualizar estado',async()=>{await refreshLinkedReviews();render();});return;}
+    if(invite)add('Editar convite / adicionar artigos',async()=>{document.querySelector('.tabs button[data-view="reviews"]').click();await reviewsWorkspace.openInvitation(invite.parent_invitation_id||invite.id);});
     if(state==='received')return;
     if(!invite){
-      const possible=linkedReviewRows.some(r=>!r.order_id&&!r.project_request_id&&row.customer_name&&String(r.customer_name||'').trim().toLowerCase()===String(row.customer_name).trim().toLowerCase());
+      const possible=linkedReviewRows.some(r=>!r.parent_invitation_id&&!r.order_id&&!r.project_request_id&&row.customer_name&&String(r.customer_name||'').trim().toLowerCase()===String(row.customer_name).trim().toLowerCase());
       if(possible){const note=document.createElement('p');note.textContent='Já existe um convite manual com este nome. Confirma na área de avaliações antes de criar outro.';panel.append(note);}
       const name=document.createElement('input');name.placeholder='Nome da cliente';name.maxLength=100;name.value=row.customer_name||'';name.setAttribute('aria-label','Nome da cliente');name.required=true;
       if(!row.customer_name)panel.append(name);
@@ -154,7 +164,7 @@ async function bindLinkedReview(row,kind){
       const updateMessage=()=>{preview.value=message();wa.href='https://wa.me/'+(phone.length>=10&&phone.length<=15?phone:'')+'?text='+encodeURIComponent(message());};
       templateSelect.addEventListener('change',()=>{selectedTemplate=templateSelect.value;updateMessage();});updateMessage();
       wa.textContent='Abrir WhatsApp';wa.style.display='inline-block';wa.style.margin='.4rem';panel.append(wa);
-      if(!invite.sent_at){
+      if(!invite.sent_at&&!linkedReviewGroup(invite).some(hasReviewResponse)){
         const recipient=String(row.customer_email||'').trim();
         if(recipient){
           add('Enviar email',async()=>{
@@ -2218,7 +2228,7 @@ document.getElementById('gallery-images').addEventListener('click',async event =
 
 // Inicializar a quinta aba antes de recuperar a sessão e instalar os eventos de navegação.
 const promotionsWorkspace = setupPromotions({ supabase, config });
-const reviewsWorkspace = setupReviews({ supabase, config, openDrawer, closeDrawer });
+const reviewsWorkspace = setupReviews({ supabase, config, openDrawer, closeDrawer, sessionLinks:reviewLinksThisSession });
 
 
 /* Lista de produção: leitura das encomendas existentes, sem alterar estados. */
