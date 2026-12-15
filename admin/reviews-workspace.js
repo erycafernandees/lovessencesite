@@ -1,5 +1,5 @@
 // As avaliações reutilizam a estrutura e o drawer nativos do CRM.
-export function setupReviews({supabase,config,openDrawer,closeDrawer}) {
+export function setupReviews({supabase,config,openDrawer,closeDrawer,sessionLinks=new Map()}) {
   const byId=id=>document.getElementById(id);
   const esc=value=>String(value??'').replace(/[&<>"']/g,char=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;','\'':'&#39;'}[char]));
   const statuses={awaiting:'A aguardar',pending:'Por aprovar',published:'Publicada',rejected:'Rejeitada'};
@@ -32,6 +32,66 @@ export function setupReviews({supabase,config,openDrawer,closeDrawer}) {
     return Array.isArray(value)?value[0]:value||null;
   }
   function statusOf(row){return reviewOf(row)?.status||'awaiting'}
+  function groupOf(row){const root=row.parent_invitation_id||row.id;return rows.filter(x=>x.id===root||x.parent_invitation_id===root).sort((a,b)=>a.id===root?-1:b.id===root?1:Date.parse(a.created_at)-Date.parse(b.created_at));}
+  function groupHtml(row){
+    if(row.source_origin==='existing_testimonial')return '';
+    const group=groupOf(row),root=group.find(x=>!x.parent_invitation_id)||row;
+    const url=sessionLinks.get(root.id);
+    return '<div class="detail-section"><h3>Editar convite · '+group.length+' '+(group.length===1?'artigo':'artigos')+'</h3>'+
+      '<p class="reviews-hint">O link original mantém-se. Cada artigo tem uma avaliação e fotografia próprias. Se já houve resposta, nunca alteramos as classificações nem os comentários da cliente.</p>'+
+      (url?'<p class="reviews-link" style="overflow-wrap:anywhere">'+esc(url)+'</p><button class="secondary" type="button" id="group-copy-link">Copiar link original</button>':'')+
+      '<div>'+group.map((item,i)=>'<p><strong>'+esc(item.product_name||'Artigo '+(i+1)+' · por identificar')+'</strong> · '+badge(statusOf(item))+
+        (item.id===row.id?' · Artigo atual':' <button type="button" class="secondary" data-group-open="'+esc(item.id)+'">Ver / editar</button>')+
+        '</p>').join('')+'</div>'+
+      (row.parent_invitation_id&&!reviewOf(row)&&!row.order_id&&!row.project_request_id?'<button type="button" class="secondary" id="group-remove-item">Remover artigo deste convite</button>':'')+
+      '<form class="reviews-create-form" id="reviews-group-form"><h4>Adicionar artigo ou encomenda</h4>'+
+      '<label>Encomenda concluída da mesma cliente (opcional)<select name="reference"><option value="">Sem encomenda associada</option></select></label>'+
+      '<label hidden id="reviews-group-order-item">Artigo da encomenda<select name="orderItem"></select></label>'+
+      productSelect()+
+      '<label>Nome do artigo personalizado<input name="productName" maxlength="150" placeholder="Ex.: Lembranças de batizado"></label>'+
+      (!reviewOf(row)&&!row.order_id&&!row.project_request_id?'<label class="reviews-hint"><input type="checkbox" name="useExistingItem" value="true" '+(!row.product_name?'checked':'')+'> Associar ao artigo atual em vez de criar outro</label>':'')+
+      '<p class="reviews-hint" id="reviews-group-candidates-note">A procurar encomendas...</p><button type="submit">Guardar no mesmo convite</button>'+
+      '<p class="error" id="reviews-group-error" role="alert"></p></form></div>';
+  }
+  async function bindGroup(row){
+    const form=byId('reviews-group-form');if(!form)return;
+    const rootId=row.parent_invitation_id||row.id;
+    const copy=byId('group-copy-link');if(copy)copy.onclick=async()=>{const url=sessionLinks.get(rootId);if(!url)return;try{await navigator.clipboard.writeText(url);copy.textContent='Copiado!'}catch{window.prompt('Copia o link:',url)}};
+    document.querySelectorAll('#drawer-content [data-group-open]').forEach(btn=>btn.onclick=()=>showDetails(rows.find(x=>x.id===btn.dataset.groupOpen)));
+    const remove=byId('group-remove-item');if(remove)remove.onclick=async()=>{if(!window.confirm('Remover este artigo adicional? O link original mantém-se.'))return;remove.disabled=true;try{await api('remove_group_item',{invitationId:row.id});await load();showDetails(rows.find(x=>x.id===rootId))}catch(e){if(form.isConnected)byId('reviews-group-error').textContent=e.message;remove.disabled=false}};
+    const reference=form.elements.reference,orderItem=form.elements.orderItem,custom=form.elements.productName,catalog=form.elements.productCode;
+    let candidates=[];
+    function setOrderItem(){
+      const candidate=candidates[Number(reference.value)-1];
+      orderItem.replaceChildren();
+      byId('reviews-group-order-item').hidden=!candidate?.items?.length;
+      if(candidate?.items?.length){
+        const placeholder=document.createElement('option');placeholder.value='';placeholder.textContent='Selecionar artigo';orderItem.append(placeholder);
+        candidate.items.forEach((item,index)=>{const opt=document.createElement('option');opt.value=String(index);opt.textContent=item.name||'Artigo';orderItem.append(opt)});
+        if(candidate.items.length===1){orderItem.value='0';selectOrderItem()}
+      }
+    }
+    function selectOrderItem(){const candidate=candidates[Number(reference.value)-1];const item=orderItem.value===''?null:candidate?.items?.[Number(orderItem.value)];if(!item)return;custom.value=item.name||'';catalog.value=products.some(p=>p.code===item.code)?item.code:''}
+    reference.addEventListener('change',setOrderItem);orderItem.addEventListener('change',selectOrderItem);
+    try{
+      const data=await api('group_candidates',{invitationId:row.id});
+      if(!form.isConnected)return;
+      candidates=Array.isArray(data.data)?data.data:[];
+      candidates.forEach((c,i)=>{const opt=document.createElement('option');opt.value=String(i+1);opt.textContent=c.reference+(c.linked?' · Já neste convite':'');reference.append(opt)});
+      byId('reviews-group-candidates-note').textContent=candidates.length?'Confirma que a encomenda pertence à mesma cliente antes de a associares.':'Não foram encontradas outras encomendas concluídas com o mesmo nome ou email. Podes acrescentar artigos manualmente.';
+    }catch(error){if(form.isConnected)byId('reviews-group-candidates-note').textContent='Não foi possível carregar as encomendas. Podes acrescentar artigos manualmente.'}
+    if(!form.isConnected)return;
+    form.addEventListener('submit',async e=>{
+      e.preventDefault();const button=form.querySelector('button[type=submit]');button.disabled=true;byId('reviews-group-error').textContent='';
+      try{
+        const data=new FormData(form),candidate=candidates[Number(data.get('reference'))-1];
+        if(!data.get('productCode')&&!String(data.get('productName')||'').trim())throw Error('Seleciona um artigo ou indica o seu nome.');
+        if(candidate&&!window.confirm('Confirmas que a encomenda '+candidate.reference+' pertence à mesma cliente?')){button.disabled=false;return}
+        await api('add_group_item',{invitationId:row.id,productCode:data.get('productCode'),productName:data.get('productName'),useExistingItem:data.get('useExistingItem')==='true',kind:candidate?.kind,referenceId:candidate?.id});
+        await load();showDetails(rows.find(x=>x.id===rootId));
+      }catch(error){if(form.isConnected)byId('reviews-group-error').textContent=error.message;button.disabled=false}
+    });
+  }
   function badge(status){return '<span class="badge review-'+esc(status)+'">'+esc(statuses[status]||status)+'</span>'}
   function date(value){return value?new Intl.DateTimeFormat('pt-PT',{dateStyle:'short',timeStyle:'short'}).format(new Date(value)):'—'}
   function rating(value){return value?'<span class="reviews-stars" aria-label="'+value+' em 5 estrelas">'+('★'.repeat(Math.min(5,value)))+'</span>':'—'}
@@ -46,7 +106,7 @@ export function setupReviews({supabase,config,openDrawer,closeDrawer}) {
     byId('reviews-body').innerHTML=entries.length?entries.map(r=>{
       const v=reviewOf(r);
       return '<tr data-review-row="'+esc(r.id)+'" tabindex="0" role="button" aria-label="Ver avaliação de '+esc(r.customer_name)+'">'+
-        '<td><strong>'+esc(r.customer_name)+'</strong></td><td>'+esc(r.product_name||'Por associar')+'</td>'+
+        '<td><strong>'+esc(r.customer_name)+'</strong></td><td>'+esc(r.product_name||'Por associar')+(groupOf(r).length>1?'<small style="display:block">Mesmo convite · '+groupOf(r).length+' artigos</small>':'')+'</td>'+
         '<td>'+esc(channels[r.channel]||r.channel)+'</td><td>'+rating(v?.product_rating)+'</td>'+
         '<td>'+rating(v?.experience_rating)+'</td><td>'+badge(statusOf(r))+'</td>'+
         '<td>'+date(v?.created_at||r.created_at)+'</td></tr>';
@@ -90,7 +150,7 @@ export function setupReviews({supabase,config,openDrawer,closeDrawer}) {
     const photo=v?.photo_path?config.supabaseUrl+'/storage/v1/object/public/customer-review-photos/'+encodeURIComponent(v.photo_path):null;
     const content='<p class="eyebrow">Avaliações</p><h2>'+esc(row.customer_name)+'</h2>'+
       '<div class="detail-section"><h3>'+(row.source_origin==='existing_testimonial'?'Testemunho anterior':'Convite')+'</h3><div class="detail-grid"><p><strong>Artigo</strong>'+esc(row.product_name||'Por associar')+'</p><p><strong>Canal</strong>'+esc(channels[row.channel]||row.channel)+'</p><p><strong>Data</strong>'+date(row.created_at)+'</p><p><strong>Estado</strong>'+badge(status)+'</p></div></div>'+
-      (v?'<div class="detail-section"><h3>Opinião da cliente</h3><div class="detail-grid"><p><strong>Produto</strong>'+rating(v.product_rating)+'</p><p><strong>Experiência</strong>'+rating(v.experience_rating)+'</p></div><p><strong>Nome público</strong>'+esc(v.public_name)+'</p>'+(v.comment?'<p class="reviews-comment">'+esc(v.comment)+'</p>':'<p class="reviews-hint">Avaliação apenas com estrelas.</p>')+
+      (v?'<div class="detail-section"><h3>Opinião da cliente</h3><div class="detail-grid"><p><strong>Produto</strong>'+rating(v.product_rating)+'</p><p><strong>Experiência</strong>'+rating(v.experience_rating)+'</p></div><p><strong>Nome público</strong>'+esc(v.public_name)+'</p>'+(v.comment?'<p class="reviews-comment">'+esc(v.comment)+'</p>':'<p class="reviews-hint">Avaliação apenas com estrelas.</p>')+(v.experience_comment?'<p><strong>Experiência geral</strong></p><p class="reviews-comment">'+esc(v.experience_comment)+'</p>':'')+
       (photo?'<img class="reviews-preview" alt="Fotografia enviada pela cliente" src="'+esc(photo)+'">':'')+
       (v.photo_path&&!v.publish_photo?'<p class="reviews-hint">A cliente não autorizou a publicação da fotografia.</p>':'')+
       '<p class="reviews-hint">Os comentários são publicados sem alterações ao seu conteúdo.</p>'+
@@ -100,10 +160,11 @@ export function setupReviews({supabase,config,openDrawer,closeDrawer}) {
       '<p class="reviews-hint">'+(row.source_origin==='existing_testimonial'?'Testemunho real anteriormente publicado na loja. Associa-o ao produto e junta uma fotografia, se quiseres.':'Podes enviar o convite primeiro e associar o artigo depois. É necessário associá-lo antes de publicar a avaliação.')+'</p>'+
       '<form id="reviews-associate-form" class="reviews-create-form">'+
       productSelect(row.product_name||'')+
-      '<label>Adicionar fotografia (opcional, JPG ou PNG até 2 MB)<input type="file" name="reviewPhoto" accept="image/jpeg,image/png"></label>'+
-      '<label class="reviews-hint"><input type="checkbox" name="publishPhoto" value="true"> Mostrar a nova fotografia publicamente no site</label>'+
+      '<label>Nome do artigo personalizado<input name="productName" maxlength="150" value="'+esc(row.product_name||'')+'"></label>'+
+      (v?'<label>Adicionar fotografia deste artigo (opcional, JPG ou PNG até 2 MB)<input type="file" name="reviewPhoto" accept="image/jpeg,image/png"></label><label class="reviews-hint"><input type="checkbox" name="publishPhoto" value="true"> Mostrar a nova fotografia publicamente no site</label>':'')+
       '<button type="submit">Guardar associação</button><p class="error" id="reviews-associate-error"></p></form></div>';
-    openDrawer(content+association);
+    openDrawer(content+association+groupHtml(row));
+    bindGroup(row);
     byId('reviews-associate-form').addEventListener('submit',async event=>{
       event.preventDefault();
       const form=event.currentTarget,button=form.querySelector('button[type=submit]');
@@ -116,7 +177,7 @@ export function setupReviews({supabase,config,openDrawer,closeDrawer}) {
           if(!['image/jpeg','image/png'].includes(file.type)||file.size>2097152)throw Error('Escolhe uma fotografia JPG ou PNG até 2 MB.');
           photoData=await new Promise((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(reader.result);reader.onerror=()=>reject(Error('Erro ao ler a fotografia.'));reader.readAsDataURL(file)});
         }
-        await api('associate',{invitationId:row.id,productCode:data.get('productCode'),photoData,publishPhoto:data.get('publishPhoto')==='true'});
+        await api('associate',{invitationId:row.id,productCode:data.get('productCode'),productName:data.get('productName'),photoData,publishPhoto:data.get('publishPhoto')==='true'});
         await load();
         showDetails(rows.find(item=>item.id===row.id));
       }catch(error){byId('reviews-associate-error').textContent=error.message;button.disabled=false}
@@ -139,10 +200,12 @@ export function setupReviews({supabase,config,openDrawer,closeDrawer}) {
       button.disabled=true;byId('reviews-create-error').textContent='';
       try {
         const response=await api('create',Object.fromEntries(new FormData(form)));
+        sessionLinks.set(response.id,response.url);
         const box=byId('reviews-created-link');
         box.hidden=false;
         box.innerHTML='<div class="detail-section"><h3>Link criado 💜</h3><p class="reviews-hint">Copia e envia diretamente à cliente. Este link dá acesso apenas ao formulário dela.</p><p class="reviews-link">'+esc(response.url)+'</p><button type="button" id="reviews-copy-link">Copiar link</button></div>';
         byId('reviews-copy-link').onclick=async()=>{try{await navigator.clipboard.writeText(response.url);byId('reviews-copy-link').textContent='Copiado!'}catch{window.prompt('Copia o link:',response.url)}};
+        const edit=document.createElement('button');edit.type='button';edit.className='secondary';edit.textContent='Editar convite / adicionar artigos';edit.onclick=()=>showDetails(rows.find(r=>r.id===response.id));box.append(edit);
         form.hidden=true;await load();
       }catch(err){byId('reviews-create-error').textContent=err.message;button.disabled=false}
     });
@@ -151,5 +214,5 @@ export function setupReviews({supabase,config,openDrawer,closeDrawer}) {
   byId('reviews-refresh').addEventListener('click',load);
   for(const id of ['reviews-search','reviews-status','reviews-channel'])
     byId(id).addEventListener(id==='reviews-search'?'input':'change',render);
-  return {load};
+  return {load,openInvitation:async id=>{await load();showDetails(rows.find(r=>r.id===id));}};
 }
