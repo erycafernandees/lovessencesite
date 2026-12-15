@@ -154,6 +154,23 @@ async function bindLinkedReview(row,kind){
       const updateMessage=()=>{preview.value=message();wa.href='https://wa.me/'+(phone.length>=10&&phone.length<=15?phone:'')+'?text='+encodeURIComponent(message());};
       templateSelect.addEventListener('change',()=>{selectedTemplate=templateSelect.value;updateMessage();});updateMessage();
       wa.textContent='Abrir WhatsApp';wa.style.display='inline-block';wa.style.margin='.4rem';panel.append(wa);
+      if(!invite.sent_at){
+        const recipient=String(row.customer_email||'').trim();
+        if(recipient){
+          add('Enviar email',async()=>{
+            if(!window.confirm('Enviar a mensagem de avaliação para '+recipient+'?'))return;
+            const token=new URL(url).searchParams.get('convite');
+            if(!token)throw Error('O link de avaliação é inválido.');
+            await linkedReviewApi('send_email',{invitationId:invite.id,token,template:selectedTemplate,recipient});
+            // Only mark sent following successful confirmation by the server.
+            invite.sent_at=new Date().toISOString();
+            await refreshLinkedReviews();render();renderFilteredRows();
+            if(panel.isConnected){const note=document.createElement('p');note.setAttribute('role','status');note.textContent='Email enviado com sucesso!';panel.append(note);}
+          });
+        }else{
+          const note=document.createElement('p');note.textContent='Para enviar por email, adiciona primeiro o endereço da cliente à encomenda.';panel.append(note);
+        }
+      }
     }else{
       const note=document.createElement('p');note.textContent='O link foi apresentado no momento da criação e não fica guardado em texto simples. Consulta a mensagem original, se já o copiaste.';panel.append(note);
     }
