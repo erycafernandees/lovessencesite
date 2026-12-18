@@ -6,7 +6,7 @@ import { setupCrmWorkspace } from './crm-workspace.js?v=20261205-stripe-notifica
 
 import { prepareGalleryPhoto } from './gallery-photo.js';
 import { setupPromotions } from './promotions-workspace.js?v=20261130-codes1';
-import { setupReviews } from './reviews-workspace.js?v=20261215-shared-products1';
+import { setupReviews } from './reviews-workspace.js?v=20261218-review-photos1';
 import { setupInvoicing, setupInvoiceTest } from './invoicing.js?v=20261128-download';
 
 const config = window.LOVE_COMMERCE_CONFIG || {};

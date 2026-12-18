@@ -27,6 +27,12 @@ export function setupReviews({supabase,config,openDrawer,closeDrawer,sessionLink
       products.map(p=>'<option value="'+esc(p.code)+'"'+(p.code===selected?' selected':'')+'>'+esc(p.name)+' · '+esc(p.category)+'</option>').join('')+
       '</select></label>';
   }
+  // Uma fotografia confirmada pode estar no Storage ou no próprio site.
+  function photoUrl(path) {
+    if(!path)return null;
+    try{const url=new URL(path);if(url.protocol==='https:'&&['love-essences.pt','www.love-essences.pt'].includes(url.hostname))return url.href}catch{}
+    return config.supabaseUrl+'/storage/v1/object/public/customer-review-photos/'+encodeURIComponent(path);
+  }
   function reviewOf(row) {
     const value=row.customer_reviews;
     return Array.isArray(value)?value[0]:value||null;
@@ -152,7 +158,7 @@ export function setupReviews({supabase,config,openDrawer,closeDrawer,sessionLink
   function showDetails(row) {
     if(!row)return;
     const v=reviewOf(row),status=statusOf(row);
-    const photo=v?.photo_path?config.supabaseUrl+'/storage/v1/object/public/customer-review-photos/'+encodeURIComponent(v.photo_path):null;
+    const photo=photoUrl(v?.photo_path);
     const content='<p class="eyebrow">Avaliações</p><h2>'+esc(row.customer_name)+'</h2>'+
       '<div class="detail-section"><h3>'+(row.source_origin==='existing_testimonial'?'Testemunho anterior':'Convite')+'</h3><div class="detail-grid"><p><strong>Artigo</strong>'+esc(row.product_name||'Por associar')+'</p><p><strong>Canal</strong>'+esc(channels[row.channel]||row.channel)+'</p><p><strong>Data</strong>'+date(row.created_at)+'</p><p><strong>Estado</strong>'+badge(status)+'</p></div></div>'+
       (v?'<div class="detail-section"><h3>Opinião da cliente</h3><div class="detail-grid"><p><strong>Produto</strong>'+rating(v.product_rating)+'</p><p><strong>Experiência</strong>'+rating(v.experience_rating)+'</p></div><p><strong>Nome público</strong>'+esc(v.public_name)+'</p>'+(v.comment?'<p class="reviews-comment">'+esc(v.comment)+'</p>':'<p class="reviews-hint">Avaliação apenas com estrelas.</p>')+(v.experience_comment?'<p><strong>Experiência geral</strong></p><p class="reviews-comment">'+esc(v.experience_comment)+'</p>':'')+
@@ -169,7 +175,7 @@ export function setupReviews({supabase,config,openDrawer,closeDrawer,sessionLink
       (v?'<label>Adicionar fotografia de '+esc(row.product_name||'este artigo')+' (opcional, JPG ou PNG até 2 MB)<input type="file" name="reviewPhoto" accept="image/jpeg,image/png"></label><label class="reviews-hint"><input type="checkbox" name="publishPhoto" value="true"> Mostrar a nova fotografia publicamente no site</label>':'')+
       '<button type="submit">Guardar associação</button><p class="error" id="reviews-associate-error"></p></form></div>';
     const shared=Array.isArray(row.shared_products)?row.shared_products:[];
-    const sharedHtml=shared.length?'<div class="detail-section"><h3>Artigos com a mesma avaliação</h3><p class="reviews-hint">O artigo principal tem a fotografia na secção acima. Cada artigo adicional tem a sua fotografia independente.</p>'+shared.map((p,i)=>'<div class="detail-section"><strong>'+esc(p.product_name)+'</strong>'+(p.photo_path?'<img class="reviews-preview" alt="Fotografia deste artigo" src="'+esc(config.supabaseUrl+'/storage/v1/object/public/customer-review-photos/'+encodeURIComponent(p.photo_path))+'">':'')+(v?'<form class="reviews-create-form" data-shared-photo="'+i+'"><label>Fotografia de '+esc(p.product_name)+'<input type="file" name="photo" accept="image/jpeg,image/png" required></label><label class="reviews-hint"><input type="checkbox" name="publishPhoto" '+(p.publish_photo?'checked':'')+'> Autorizada para publicação no site</label><button type="submit">Guardar fotografia deste artigo</button><p class="error" role="alert"></p></form>':'<p class="reviews-hint">Podes adicionar a fotografia quando receberes a avaliação.</p>')+'</div>').join('')+'</div>':'';
+    const sharedHtml=shared.length?'<div class="detail-section"><h3>Artigos com a mesma avaliação</h3><p class="reviews-hint">O artigo principal tem a fotografia na secção acima. Cada artigo adicional tem a sua fotografia independente.</p>'+shared.map((p,i)=>'<div class="detail-section"><strong>'+esc(p.product_name)+'</strong>'+(p.photo_path?'<img class="reviews-preview" alt="Fotografia deste artigo" src="'+esc(photoUrl(p.photo_path))+'">':'')+(v?'<form class="reviews-create-form" data-shared-photo="'+i+'"><label>Fotografia de '+esc(p.product_name)+'<input type="file" name="photo" accept="image/jpeg,image/png" required></label><label class="reviews-hint"><input type="checkbox" name="publishPhoto" '+(p.publish_photo?'checked':'')+'> Autorizada para publicação no site</label><button type="submit">Guardar fotografia deste artigo</button><p class="error" role="alert"></p></form>':'<p class="reviews-hint">Podes adicionar a fotografia quando receberes a avaliação.</p>')+'</div>').join('')+'</div>':'';
     openDrawer(content+association+sharedHtml+groupHtml(row));
     document.querySelectorAll('[data-shared-photo]').forEach(form=>form.addEventListener('submit',async e=>{
       e.preventDefault();const button=form.querySelector('button'),error=form.querySelector('.error');button.disabled=true;error.textContent='';
