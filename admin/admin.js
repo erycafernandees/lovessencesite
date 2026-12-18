@@ -1,3 +1,4 @@
+import { projectQuoteWithSupplements, projectReceivedAmount, projectArticleItems, projectUnitCount, supplementOrders } from './project-supplements.js?v=20261218-supplements1';
 import { setupInvoiceBatch } from './invoice-batch.js?v=20261206-invoice-batch1';
 import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm';
 
@@ -281,29 +282,8 @@ function isDeletableDraft(order) {
   return !order.is_test && order.order_status === 'draft' && order.payment_status === 'unpaid' && !order.paid_at && !Number(order.manual_received_amount || 0);
 }
 function isNewProject(project) { return !project.admin_seen_at && project.fulfillment_status !== 'completed'; }
-function lastProjectQuote(project, paidOnly = false) {
-  return [...(project.quotes || [])]
-    .filter(quote => !['expired','cancelled'].includes(quote.status) &&
-      (!paidOnly || quote.status === 'paid') &&
-      Number.isFinite(Number(quote.total_amount)) && Number(quote.total_amount) >= 0)
-    .sort((a, b) => Number(b.version || 0) - Number(a.version || 0) ||
-      Date.parse(b.created_at || 0) - Date.parse(a.created_at || 0))[0] || null;
-}
-function projectReceivedAmount(project) {
-  const linkedOrders = [...(project.orders || [])].sort((a,b) =>
-    Date.parse(b.created_at || 0) - Date.parse(a.created_at || 0));
-  const paidOrder = linkedOrders.find(order =>
-    ['paid','partially_refunded','refunded'].includes(order.payment_status));
-  if (paidOrder) {
-    if (paidOrder.payment_status === 'refunded') return 0;
-    const refunded = (paidOrder.payments || []).reduce((sum,payment) =>
-      sum + Number(payment.refunded_amount || 0), 0);
-    return Math.max(0, Number(paidOrder.total_amount || 0) - refunded);
-  }
-  return Number(project.payment_received_amount || 0);
-}
 function projectPaymentStage(project) {
-  const quote = lastProjectQuote(project);
+  const quote = projectQuoteWithSupplements(project);
   if (!quote) return 'no_quote';
   const total = Number(quote.total_amount || 0);
   const received = projectReceivedAmount(project);
@@ -1255,7 +1235,7 @@ async function loadProjects() {
   const valued = rows.map(project => ({
     project, quote: project.manual_personalized
       ? {total_amount:project.total_amount,currency:project.currency}
-      : lastProjectQuote(project)
+      : projectQuoteWithSupplements(project)
   })).filter(item => item.quote);
   const totals = valued.reduce((sum, {project,quote}) => {
     const total = Number(quote.total_amount || 0);
@@ -1282,7 +1262,7 @@ function renderProjectRows(allRows) {
   const rows = filterRows(allRows);
   document.getElementById('results-count').textContent = `${rows.length} resultados (lista carregada)`;
   document.getElementById('table-body').innerHTML = rows.map(row => {
-    const quote = row.manual_personalized ? {total_amount:row.total_amount,currency:row.currency} : lastProjectQuote(row);
+    const quote = row.manual_personalized ? {total_amount:row.total_amount,currency:row.currency} : projectQuoteWithSupplements(row);
     const gross = quote ? Number(quote.total_amount || 0) : 0;
     const received = Math.min(gross, Math.max(0, row.manual_personalized ? Number(row.manual_received_amount||0) : projectReceivedAmount(row)));
     const {feeAmount,netAmount}=projectListPaymentAmounts(row);
@@ -1455,7 +1435,7 @@ function unifiedProjectTasks(record, id) {
   }
   const paymentForm = document.getElementById('project-payment-form');
   if (paymentForm) {
-    const quote = lastProjectQuote(record);
+    const quote = projectQuoteWithSupplements(record);
     const total = Number(quote?.total_amount || 0);
     const choice = unifiedPaymentChoice(paymentForm,total);
     const previous = projectReceivedAmount(record);
@@ -1737,7 +1717,7 @@ async function openProject(id) {
   openDrawer('<p>A carregar…</p>');
   try {
     const project = await adminApi('get-project', { id });
-    const quote = lastProjectQuote(project);
+    const quote = projectQuoteWithSupplements(project);
     const total = quote ? Number(quote.total_amount || 0) : 0;
     const received = Math.min(total, Math.max(0, projectReceivedAmount(project)));
     const stage = projectPaymentStage(project);
@@ -1762,7 +1742,7 @@ async function openProject(id) {
         </form>`
       : `<p class="order-payment-hint">${linkedCheckout ? 'Pagamento associado a uma encomenda de checkout. Consulta essa encomenda para o atualizar.' : 'Guarda primeiro um orçamento com valor para registares o pagamento.'}</p>`;
     openDrawer(`<p class="eyebrow">Projeto personalizado</p><h2>${esc(project.project_number)}</h2>
-      <div class="detail-section"><div class="detail-grid"><p><strong>Cliente</strong>${esc(project.customer_name)}</p><p><strong>Email</strong>${esc(project.customer_email)}</p><p><strong>Telefone</strong>${esc(project.customer_phone||'—')}</p><p><strong>Data do evento</strong>${esc(project.event_date||'—')}</p><p><strong>Ocasião</strong>${esc(project.occasion)}</p><p><strong>Tipo</strong>${esc(project.project_type)}</p><p><strong>Quantidade</strong>${esc(project.approximate_quantity||'—')}</p><p><strong>Orçamento indicado</strong>${esc(project.approximate_budget||'—')}</p></div><h3 style="margin-top:1rem">Ideia</h3><p>${esc(project.idea)}</p></div>
+      <div class="detail-section"><div class="detail-grid"><p><strong>Cliente</strong>${esc(project.customer_name)}</p><p><strong>Email</strong>${esc(project.customer_email)}</p><p><strong>Telefone</strong>${esc(project.customer_phone||'—')}</p><p><strong>Data do evento</strong>${esc(project.event_date||'—')}</p><p><strong>Ocasião</strong>${esc(project.occasion)}</p><p><strong>Tipo</strong>${esc(project.project_type)}</p><p><strong>Quantidade</strong>${esc(projectUnitCount(project) ? projectUnitCount(project)+' unidades' : project.approximate_quantity||'—')}</p><p><strong>Orçamento indicado</strong>${esc(project.approximate_budget||'—')}</p></div><h3 style="margin-top:1rem">Ideia</h3><p>${esc(project.idea)}</p></div>
       <div class="detail-section">
         <h3>Estado da encomenda</h3>
         <p class="order-current-status">${badge(project.fulfillment_status)}</p>
@@ -1785,6 +1765,7 @@ async function openProject(id) {
         ${projectPaymentEditor}
       </div>
       ${reviewPanelHtml(project)}
+      ${supplementOrders(project).length ? `<div class="detail-section"><h3>Artigos adicionais · envio conjunto</h3>${supplementOrders(project).map(o=>`<div class="detail-section"><p><strong>${esc(o.order_number)}</strong> · ${money(o.total_amount,o.currency)} · ${orderPaymentBadge(o)}</p>${(o.order_items||[]).map(i=>`<p>${esc(i.quantity)} × ${esc(i.name)} · ${money(i.line_amount,o.currency)}</p>`).join('')}<button type="button" class="secondary" data-project-supplement="${esc(o.id)}">Ver adicional e link de pagamento</button></div>`).join('')}</div>` : ''}
       ${deliveryFormHtml(project)}
       <div class="detail-section"><h3>Ficheiros privados</h3>${filesHtml(project.attachments)}</div>
       <div class="detail-section" id="project-quote-section"><h3>Orçamento e notas</h3>
@@ -1792,6 +1773,7 @@ async function openProject(id) {
       <div class="project-quote-subsection"><h4>Novo orçamento</h4><p class="quote-note">Ao guardares as alterações, este orçamento fica em rascunho. Não é enviado automaticamente.</p><form id="quote-form"><div id="quote-lines"><div class="quote-row"><input name="description" placeholder="Descrição" required/><input name="quantity" type="number" min="1" value="1" required/><input name="unit" type="number" min="0" step="0.01" placeholder="€/un" required/></div></div><label class="quote-client-notes-label" for="quote-client-notes">Observações para a cliente (opcional)</label><textarea id="quote-client-notes" name="quoteNotes" rows="3" maxlength="2000" placeholder="Estas observações só ficam visíveis quando enviares o orçamento."></textarea><div class="quote-actions"><button type="button" class="secondary" id="add-quote-line">+ Linha</button><button type="submit">Guardar rascunho</button></div></form></div>
       <div class="project-quote-subsection"><h4>Orçamentos guardados</h4>${(project.quotes||[]).map(q=>`<div class="quote-history-entry"><p><strong>v${q.version}</strong> · ${badge(q.status)} · ${money(q.total_amount,q.currency)} · válido até ${esc(q.valid_until||'—')}</p>${q.status==='draft'?`${(project.attachments||[]).filter(f=>f.quote_id===q.id).map(f=>`<p>${esc(f.original_name)} · ${f.status==='verified'?'Anexado':'Por concluir'} <button type="button" data-remove-mockup="${esc(f.id)}">Remover</button></p>`).join('')}<label>Mockups visuais (JPG/PNG, até 10 MB por imagem)<input type="file" accept="image/jpeg,image/png" multiple data-quote-mockups="${esc(q.id)}"></label><span role="status" data-mockup-feedback="${esc(q.id)}"></span><button type="button" class="secondary" data-send-quote="${esc(q.id)}">Enviar orçamento</button><button type="button" class="delete-order-button" data-delete-draft-quote="${esc(q.id)}" data-quote-version="${esc(q.version)}">Eliminar</button>`:`<button type="button" class="secondary" data-view-quote-email="${esc(q.id)}">Ver email enviado</button>`}</div>`).join('')||'<p>Nenhum orçamento guardado.</p>'}</div>
       </div>`);
+    document.querySelectorAll('[data-project-supplement]').forEach(button=>button.addEventListener('click',()=>openOrder(button.dataset.projectSupplement)));
     bindDeliveryForm(project,'project',id);
     bindLinkedReview(project,'project');
     async function saveProjectNotes() {
@@ -2329,8 +2311,8 @@ productionButton.addEventListener('click', async () => {
           records.push({row, ref:row.order_number, status:row.order_status, items:row.order_items || [], notes:row.notes || ''});
         } else {
           if (!productionPending(row.fulfillment_status) || ['declined','archived'].includes(row.status) || projectReceivedAmount(row)<=0) continue;
-          const quote = lastProjectQuote(row,true) || lastProjectQuote(row);
-          const items = (quote?.quote_items || []).map(i => ({...i,name:i.description || i.name}));
+          const quote = projectQuoteWithSupplements(row,true) || projectQuoteWithSupplements(row);
+          const items = projectArticleItems(row,true);
           records.push({row,ref:row.project_number,status:row.fulfillment_status,items,notes:[row.idea,row.admin_notes,quote?.notes].filter(Boolean).join(' · ')});
         }
       } catch (error) { warnings.push('Não foi possível carregar uma encomenda (' + candidate.id + ').'); }
