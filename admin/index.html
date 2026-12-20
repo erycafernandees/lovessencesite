@@ -53,12 +53,24 @@
       <button class="active" data-view="orders">Diretas</button>
       <button data-view="projects">Personalizadas</button>
       <button data-view="totals">Finanças</button>
+      <button data-view="cart-report">Carrinhos</button>
       <button data-view="reviews">Avaliações</button>
       <button data-view="promotions">Códigos de desconto</button>
       <button data-view="gallery">Conteúdos</button>
       <button data-view="checkout-errors" hidden>Falhas no checkout</button>
     </nav>
     <p id="ctt-sync-feedback" class="ctt-sync-feedback" role="status" aria-live="polite" hidden></p>
+    <section class="workspace" id="admin-cart-report-workspace" hidden>
+      <div class="toolbar"><h1>Carrinhos abandonados</h1><button type="button" class="secondary" id="cart-report-refresh">Atualizar</button></div>
+      <p>Relatório de interesse e recuperação. Não são encomendas confirmadas, valores a receber ou faturas.</p>
+      <div class="detail-section"><h2>Antes do pagamento · site</h2><p>O Google Analytics já regista saídas com artigos no carrinho quando as visitas aceitam cookies analíticos. São eventos, não compradores únicos; podem incluir testes e regressos ao site.</p><a href="https://analytics.google.com/analytics/web/#/a404392381p549597803/reports/dashboard?params=_u..nav%3Dmaui%26_r..dimension-value%3D%7B%22dimension%22:%22eventName%22,%22value%22:%22cart_abandonment%22%7D&amp;collectionId=business-objectives&amp;r=events-overview" target="_blank" rel="noopener noreferrer">Abrir relatório de abandono no Google Analytics</a></div>
+      <h2>Checkout não concluído · Stripe</h2>
+      <div class="filters"><label>Período<select id="cart-report-days"><option value="7">Últimos 7 dias</option><option value="30" selected>Últimos 30 dias</option><option value="90">Últimos 90 dias</option></select></label><label>Contactos<select id="cart-report-contact"><option value="all">Todos</option><option value="identified">Com contacto</option><option value="anonymous">Anónimos</option></select></label></div>
+      <p id="cart-report-status" role="status" aria-live="polite"></p>
+      <div class="summary-grid" id="cart-report-summary"></div>
+      <div class="table-card"><div class="table-scroll"><table><thead><tr><th>Data / Referência</th><th>Artigos</th><th>Valor</th><th>Estado</th><th>Contacto</th></tr></thead><tbody id="cart-report-body"></tbody></table></div></div>
+      <p>Exclui testes marcados e sessões provavelmente internas associadas a testes conhecidos; agrupa tentativas iguais próximas quando existe identificador técnico. Os restantes registos anónimos não são clientes confirmados. Os contactos vêm diretamente do Stripe; não se enviam mensagens automaticamente.</p>
+    </section>
     <section class="workspace" id="admin-totals-workspace" hidden>
       <div class="toolbar"><h1>Resumo financeiro das encomendas</h1><button type="button" class="secondary" id="refresh-totals">Atualizar</button></div>
       <p>Valores recebidos separados dos pagamentos pendentes. Cada encomenda personalizada conta uma vez.</p>
@@ -253,7 +265,7 @@
     </section>
   </div>
   <script src="/assets/js/commerce-config.js"></script>
-  <script type="module" src="/admin/admin.js?v=20261218-review-photos1"></script>
+  <script type="module" src="/admin/admin.js?v=20261220-cart-report1"></script>
 <script>
 document.addEventListener('click',function(e){
   const settings=document.getElementById('admin-settings');

@@ -194,6 +194,7 @@
       }
       var session = await api('checkout-session', { body: { orderId: prepared.orderId, orderToken: prepared.orderToken } });
       localStorage.setItem('le_pending_checkout', JSON.stringify({ orderNumber: prepared.orderNumber, cartSignature: typeof window.getCartSignature === 'function' ? window.getCartSignature() : '' }));
+      if (window.LoveAnalytics && typeof window.LoveAnalytics.trackStripeCheckout === 'function') window.LoveAnalytics.trackStripeCheckout();
       window.location.assign(session.checkoutUrl);
     } catch (error) {
       alert(error.message || 'Não foi possível iniciar o pagamento.');

@@ -986,8 +986,11 @@ document.querySelectorAll('.tabs button[data-view]').forEach(button => button.ad
   const isCheckoutErrors = currentView === 'checkout-errors';
   const isReviews = currentView === 'reviews';
   const isPromotions = currentView === 'promotions';
+  const isCartReport = currentView === 'cart-report';
+  document.getElementById('admin-cart-report-workspace').hidden = !isCartReport;
+  if (!isCartReport) clearCartReport();
   document.getElementById('admin-promotions-workspace').hidden = !isPromotions;
-  document.getElementById('admin-orders-workspace').hidden = isTotals || isGallery || isCheckoutErrors || isReviews || isPromotions;
+  document.getElementById('admin-orders-workspace').hidden = isTotals || isGallery || isCheckoutErrors || isReviews || isPromotions || isCartReport;
   document.getElementById('admin-gallery-workspace').hidden = !isGallery;
   document.getElementById('admin-checkout-errors-workspace').hidden = !isCheckoutErrors;
   document.getElementById('admin-reviews-workspace').hidden = !isReviews;
@@ -997,11 +1000,57 @@ document.querySelectorAll('.tabs button[data-view]').forEach(button => button.ad
   if (isCheckoutErrors) { loadCheckoutErrors(); return; }
   if (isReviews) { reviewsWorkspace.load(); return; }
   if (isPromotions) { promotionsWorkspace.load(); return; }
+  if (isCartReport) { loadCartReport(); return; }
   statusFilter = '';
   reviewFilter = ''; document.getElementById('admin-review-filter').value = '';
   updateStatusOptions();
   loadView();
 }));
+
+
+let cartReportRows = [];
+let cartReportRequest = 0;
+function clearCartReport() {
+  cartReportRequest++;
+  cartReportRows=[];
+  document.getElementById('cart-report-body').replaceChildren();
+  document.getElementById('cart-report-summary').replaceChildren();
+  document.getElementById('cart-report-status').textContent='';
+}
+async function loadCartReport(){
+  clearCartReport();
+  const request = cartReportRequest;
+  const status=document.getElementById('cart-report-status');
+  status.textContent='A consultar o site e o Stripe…';
+  try {
+    const {data:{session}}=await supabase.auth.getSession();
+    if(!session)throw new Error('A sessão terminou.');
+    const res=await fetch(config.supabaseUrl+'/functions/v1/cart-report',{
+      method:'POST',headers:{'Content-Type':'application/json',apikey:config.supabaseAnonKey,Authorization:'Bearer '+session.access_token},
+      body:JSON.stringify({days:Number(document.getElementById('cart-report-days').value)})
+    });
+    const data=await res.json().catch(()=>({}));
+    if(!res.ok)throw new Error(data.message||'Não foi possível consultar o relatório.');
+    if(request!==cartReportRequest||currentView!=='cart-report')return;
+    cartReportRows=Array.isArray(data.rows)?data.rows:[];
+    status.textContent='Atualizado: '+date(data.as_of)+' · '+Number(data.excludedTests||0)+' possíveis testes internos excluídos.'+(data.unknown?' Atenção: '+data.unknown+' grupo(s) não confirmado(s) no Stripe, excluídos dos totais.':'');
+    renderCartReport();
+  } catch(error) {
+    if(request===cartReportRequest)status.textContent=error.message||'Não foi possível consultar o relatório.';
+  }
+}
+function renderCartReport(){
+  const filter=document.getElementById('cart-report-contact').value;
+  const rows=cartReportRows.filter(r=>filter==='all'||(filter==='identified'?r.identified:!r.identified));
+  const total=rows.reduce((sum,r)=>sum+Number(r.amount||0),0);
+  const known=rows.filter(r=>r.identified);
+  const summary=[['Checkouts não concluídos',rows.length],['Com contacto',known.length],['Valor estimado',money(total)],['Valor com contacto',money(known.reduce((sum,r)=>sum+Number(r.amount||0),0))]];
+  document.getElementById('cart-report-summary').innerHTML=summary.map(([label,value])=>'<div class="summary-card"><span>'+esc(label)+'</span><strong>'+esc(value)+'</strong></div>').join('');
+  document.getElementById('cart-report-body').innerHTML=rows.length?rows.map(r=>'<tr><td>'+esc(date(r.created_at))+'<br><small>'+esc(r.reference)+'</small></td><td>'+esc((r.items||[]).map(i=>i.quantity+' × '+i.name).join(' · '))+'</td><td>'+esc(money(r.amount,r.currency))+'</td><td>'+esc(r.status==='expired'?'Expirado':'Pagamento falhado')+(r.attempts>1?'<br><small>'+esc(r.attempts)+' tentativas agrupadas</small>':'')+'</td><td>'+([r.name,r.email,r.phone].filter(Boolean).map(esc).join('<br>')||'Anónimo')+'</td></tr>').join(''):'<tr><td colspan="5">Sem registos para este filtro.</td></tr>';
+}
+document.getElementById('cart-report-refresh').addEventListener('click',loadCartReport);
+document.getElementById('cart-report-days').addEventListener('change',loadCartReport);
+document.getElementById('cart-report-contact').addEventListener('change',renderCartReport);
 
 function financialPeriodBounds() {
   const period = document.getElementById('financial-period').value;
